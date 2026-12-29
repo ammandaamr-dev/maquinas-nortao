@@ -102,7 +102,7 @@ footer p{margin:0}footer img{margin-bottom:8px}footer a{display:inline-block;pad
 .dados-grade dd{margin:4px 0 0;font-weight:800;font-size:clamp(18px,1.9vw,25px);line-height:1.15;letter-spacing:-.02em;overflow-wrap:anywhere}
 .texto{margin:52px 0 56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px clamp(28px,5vw,76px);align-items:center}
 .texto h2{font-size:clamp(29px,3.5vw,48px);font-weight:800}.texto h2 span{background:var(--am);border-radius:10px;padding:0 .18em .06em;margin:0 -.05em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-.galeria h2,.parecidas h2{font-size:32px;margin-bottom:16px}
+.parecidas h2{font-size:32px;margin-bottom:16px}
 .texto p{margin:0;white-space:pre-line;font-size:clamp(17px,1.5vw,20px);line-height:1.65;overflow-wrap:anywhere}
 .chamada{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center;margin-top:48px;padding:clamp(28px,4.4vw,64px);border-radius:40px;background:var(--am);overflow:hidden}
 .chamada::before{content:"";position:absolute;right:-130px;top:-130px;width:620px;height:620px;border:92px solid #ffd45c;border-radius:50%}
@@ -152,12 +152,19 @@ footer p{margin:0}footer img{margin-bottom:8px}footer a{display:inline-block;pad
 .entra.viu{animation:subir .7s var(--atraso,0ms) cubic-bezier(.2,.8,.2,1) backwards}
 .contato .botao,.topo .botao{transition:transform .2s,background .2s}.contato .botao:hover{transform:scale(1.04)}
 
-.galeria{margin-top:56px}
-.mosaico{columns:3 280px;column-gap:16px}
-.mosaico button{display:block;width:100%;margin:0 0 16px;padding:0;border:0;border-radius:22px;overflow:hidden;background:#ddd;cursor:zoom-in;break-inside:avoid}
-.mosaico img{display:block;width:100%;height:auto;transition:transform .35s}.mosaico button:hover img{transform:scale(1.03)}
-.ampliada{border:0;padding:0;margin:auto;background:none;max-width:96vw;max-height:96vh;text-align:center}.ampliada::backdrop{background:rgba(0,0,0,.86)}
-.ampliada img{display:block;max-width:94vw;max-height:82vh;border-radius:18px;margin:0 auto 14px}
+.galeria{margin:64px calc(-1 * max(5vw,16px)) 0;padding:64px max(5vw,16px) 70px;background:radial-gradient(circle at 80% 0,#45433f,var(--pt) 62%);color:#fff}
+.galeria-topo{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 28px;margin-bottom:28px}
+.galeria h2{font-size:clamp(30px,4.2vw,56px);font-weight:800;margin:0}.galeria-topo p{margin:0;font-weight:600;color:#dcdad2}
+.mosaico{display:grid;gap:14px}
+.linha-fotos{display:flex;gap:14px;width:100%;margin-inline:auto}
+.linha-fotos button{position:relative;min-width:0;padding:0;border:0;border-radius:24px;overflow:hidden;background:#383734;cursor:zoom-in}
+.linha-fotos img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.linha-fotos button::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 0 var(--am);transition:box-shadow .3s}
+.linha-fotos button:hover img{transform:scale(1.06)}.linha-fotos button:hover::after,.linha-fotos button:focus-visible::after{box-shadow:inset 0 0 0 5px var(--am)}
+.ampliada{border:0;padding:0;margin:auto;background:none;color:#fff;max-width:96vw;max-height:96vh;overflow:hidden}.ampliada::backdrop{background:rgba(12,12,12,.93)}
+.ampliada[open]{animation:subir .35s ease-out}
+.ampliada img{display:block;max-width:94vw;max-height:calc(94vh - 90px);border-radius:20px;margin:0 auto;touch-action:pan-y;user-select:none;-webkit-user-drag:none}
+.ampliada .controles{margin:16px 0 6px}.conta{font-weight:800;min-width:64px;text-align:center}
 .parecidas{margin-top:60px}
 .fixo{display:none}
 
@@ -168,6 +175,7 @@ footer p{margin:0}footer img{margin-bottom:8px}footer a{display:inline-block;pad
  .capa-texto{padding:44px 0 0}.capa-maquina{max-height:400px;margin:-24px 0 -18px;object-position:center bottom}
 }
 @media(max-width:560px){
+ .mosaico,.linha-fotos{gap:9px}.linha-fotos button{border-radius:16px}.galeria{padding-block:46px 52px}
  .topo nav a:not(.botao){display:none}.topo .botao{padding:8px 18px}
  #busca-form .botao{padding:8px 16px}#busca{padding:0 6px 0 14px}
  .filtros label:not(.caixa){flex:1 1 140px}.filtros select{min-width:0;width:100%}

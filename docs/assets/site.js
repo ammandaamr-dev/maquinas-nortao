@@ -118,16 +118,14 @@ function abrir(id) {
         <div class="conversa" aria-hidden="true"><div class="conversa-topo"><img src="assets/icone.svg" alt=""><div><b>Máquinas Nortão</b><small>(66) 99227-0456</small></div></div>
           <div class="balao meu">${fotos[0] ? `<img src="${esc(fotos[0])}" alt="">` : ''}${vendida ? 'Olá! Vocês têm outra parecida com esta?' : 'Olá! Vi esta máquina no site e quero saber o valor e mais informações:'}<b>${esc(m.nome)}</b>Código ${cod(m)}</div>
           <div class="balao digitando"><i></i><i></i><i></i></div></div></div>
-      ${fotos.length ? `<div class="galeria"><h2>Galeria</h2><div class="mosaico">${fotos.map((f, i) => `<button type="button" data-foto="${i}" aria-label="Ampliar foto ${i + 1}"><img src="${esc(f)}" alt="" loading="lazy"></button>`).join('')}</div></div>` : ''}
+      ${fotos.length ? `<div class="galeria"><div class="galeria-topo"><h2>Mais fotos da máquina</h2><p>Toque em uma foto para ver de perto.</p></div><div class="mosaico"></div></div>` : ''}
       ${parecidas.length ? `<div class="parecidas"><h2>Do mesmo tipo</h2><div class="grade">${parecidas.map(cartao).join('')}</div></div>` : ''}</section>
     <div class="fixo">${verde}</div>
-    <dialog class="ampliada" aria-label="Foto ampliada"><img alt=""><button type="button" class="botao">Fechar</button></dialog>`;
+    <dialog class="ampliada" aria-label="Foto ampliada"><img alt=""><div class="controles">${fotos.length > 1 ? seta('ant', 'Foto anterior', 'M15 5l-7 7 7 7') : ''}<span class="conta" aria-live="polite"></span>${fotos.length > 1 ? seta('prox', 'Próxima foto', 'M9 5l7 7-7 7') : ''}<button type="button" class="botao fechar">Fechar</button></div></dialog>`;
   $('#copiar').onclick = async (e) => {
     try { await navigator.clipboard.writeText(linkDe(m)); e.target.textContent = 'Link copiado'; } catch { e.target.textContent = linkDe(m); }
   };
-  const d = $('.ampliada', el);
-  el.querySelectorAll('[data-foto]').forEach((b) => { b.onclick = () => { const i = $('img', d); i.src = fotos[b.dataset.foto]; i.alt = `${m.nome}, foto ${+b.dataset.foto + 1}`; d.showModal(); }; });
-  d.onclick = (e) => { if (e.target.tagName !== 'IMG') d.close(); };
+  if (fotos.length) galeria(el, m, fotos);
   if (muitas) passar(el);
   animar(el);
   if (vigia) new IntersectionObserver(([e]) => $('.fixo', el)?.classList.toggle('some', e.isIntersecting)).observe($('.chamada .verde', el));
@@ -137,10 +135,56 @@ function abrir(id) {
 const vigia = 'IntersectionObserver' in window && new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('viu'); vigia.unobserve(e.target); } }), { rootMargin: '0px 0px -7% 0px' });
 function animar(p) {
   if (!vigia) return;
-  p.querySelectorAll('.cartao,.dados-grade>div,.mosaico button,.titulo,.texto,.chamada,.cabeca,.contato>*,.galeria>h2,.parecidas>h2,.vazio').forEach((x) => {
-    x.style.setProperty('--atraso', `${([...x.parentNode.children].indexOf(x) % 6) * 80}ms`);
+  p.querySelectorAll('.cartao,.dados-grade>div,.mosaico button,.titulo,.texto,.chamada,.cabeca,.contato>*,.galeria-topo,.parecidas>h2,.vazio').forEach((x) => {
+    if (!x.closest('.mosaico')) x.style.setProperty('--atraso', `${([...x.parentNode.children].indexOf(x) % 6) * 80}ms`);
     x.classList.add('entra'); vigia.observe(x);
   });
+}
+
+// galeria em linhas que preenchem a largura toda, com as fotos inteiras; começa pelas que não estão no topo
+let refazer = () => {};
+addEventListener('resize', () => refazer());
+function galeria(el, m, fotos) {
+  const caixa = $('.mosaico', el), d = $('.ampliada', el), vez = [...fotos.slice(3), ...fotos.slice(0, 3)];
+  const razao = vez.map(() => 9 / 16); let largura = 0, atual = 0;
+  const itens = vez.map((f, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', `Ampliar foto ${i + 1} de ${vez.length}`);
+    const g = new Image(); g.alt = ''; g.src = f; b.append(g); b.onclick = () => { mostrar(i); d.showModal(); }; return b;
+  });
+  refazer = (forcar) => {
+    const L = caixa.clientWidth; if (!L || (L === largura && forcar !== true)) return; largura = L;
+    const alvo = L < 560 ? 270 : L < 900 ? 330 : 430, ideal = L / alvo, n = vez.length;
+    // melhor divisão em linhas: todas perto da altura ideal, sem foto sobrando sozinha
+    const custo = Array(n + 1).fill(Infinity), corte = Array(n + 1).fill(0); custo[0] = 0;
+    for (let fim = 1; fim <= n; fim++) {
+      for (let ini = fim - 1, soma = 0; ini >= 0; ini--) {
+        soma += razao[ini]; const c = custo[ini] + Math.log(soma / ideal) ** 2;
+        if (c < custo[fim]) { custo[fim] = c; corte[fim] = ini; }
+      }
+    }
+    const grupos = [];
+    for (let fim = n; fim > 0; fim = corte[fim]) grupos.unshift(vez.map((_, i) => i).slice(corte[fim], fim));
+    caixa.replaceChildren(...grupos.map((l) => {
+      const linha = document.createElement('div'); linha.className = 'linha-fotos';
+      const s = l.reduce((a, i) => a + razao[i], 0); if (s * alvo * 1.5 < L) linha.style.maxWidth = `${Math.round(s * alvo * 1.5)}px`;
+      l.forEach((i, k) => { itens[i].style.flex = `${razao[i]} 1 0`; itens[i].style.aspectRatio = razao[i]; itens[i].style.setProperty('--atraso', `${k * 90}ms`); linha.append(itens[i]); });
+      return linha;
+    }));
+  };
+  const mostrar = (i) => {
+    atual = (i + vez.length) % vez.length; const g = $('img', d);
+    g.src = vez[atual]; g.alt = `${m.nome}, foto ${atual + 1}`; $('.conta', d).textContent = `${atual + 1} de ${vez.length}`;
+  };
+  if (vez.length > 1) { $('.ant', d).onclick = () => mostrar(atual - 1); $('.prox', d).onclick = () => mostrar(atual + 1); }
+  $('.fechar', d).onclick = () => d.close();
+  d.onkeydown = (e) => { const p = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (p) { e.preventDefault(); mostrar(atual + p); } };
+  let x0 = null;
+  $('img', d).onpointerdown = (e) => { x0 = e.clientX; };
+  $('img', d).onpointerup = (e) => { const p = x0 == null ? 0 : e.clientX - x0; x0 = null; if (Math.abs(p) > 40) mostrar(atual + (p < 0 ? 1 : -1)); };
+  d.onclick = (e) => { if (e.target === d) d.close(); };
+  refazer(true);
+  Promise.allSettled(itens.map((b, i) => { const g = b.firstChild, ler = () => { if (g.naturalWidth) razao[i] = g.naturalWidth / g.naturalHeight; }; return g.complete ? ler() : new Promise((ok) => { g.onload = () => { ler(); ok(); }; g.onerror = ok; }); }))
+    .then(() => { if (caixa.isConnected) refazer(true); });
 }
 
 // três fotos em destaque: a do meio na frente, as outras atrás; giram sozinhas
@@ -152,7 +196,7 @@ function passar(el) {
     itens.forEach((x, j) => { const d = (j - i + n) % n; x.dataset.pos = d === 0 ? 0 : d === n - 1 && n > 2 ? -1 : 1; });
   };
   const texto = () => { pausa.textContent = parado ? 'Passar fotos' : 'Pausar'; };
-  $('.ant', el).onclick = () => ir(i - 1); $('.prox', el).onclick = () => ir(i + 1);
+  $('.passarela .ant', el).onclick = () => ir(i - 1); $('.passarela .prox', el).onclick = () => ir(i + 1);
   pausa.onclick = () => { parado = !parado; texto(); if (!parado) ir(i + 1); };
   t.onpointerenter = (e) => { sobre = e.pointerType === 'mouse'; }; t.onpointerleave = () => { sobre = false; };
   t.onpointerdown = (e) => { x0 = e.clientX; };
