@@ -1,4 +1,4 @@
-// Marca d'água da Máquinas Nortão: logo branca suave sobre a foto inteira e faixa de contato embaixo.
+// Marca d'água da Máquinas Nortão: logos brancas pequenas e suaves repetidas na foto inteira e faixa de contato embaixo.
 window.marcarFoto = (() => {
   let logo;
   const carregarLogo = () => logo ||= new Promise((ok, erro) => {
@@ -29,10 +29,22 @@ window.marcarFoto = (() => {
 
     // faixa inferior
     const estreita = L < A * 1.1, faixa = Math.round(estreita ? L * .25 : Math.max(L * .125, A * .15));
-    // logo grande na foto toda
-    const larg = Math.min(L * .92, (A - faixa) * .86 * PROP), alt = larg / PROP;
-    x.save(); x.globalAlpha = .3; x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = L * .006;
-    x.drawImage(l, (L - larg) / 2, (A - faixa - alt) / 2, larg, alt); x.restore();
+    // estampa: logos pequenas inclinadas, alternadas com um texto curto, na foto toda
+    const base = Math.sqrt(L * A), lg = base * .15, ag = lg / PROP, passo = lg * 2.5, entre = lg * .86, corpo = lg * .088;
+    const raio = Math.hypot(L, A) / 2;
+    x.save(); x.translate(L / 2, A / 2); x.rotate(-9 * Math.PI / 180);
+    x.globalAlpha = .36; x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = base * .003;
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `800 ${corpo}px Montserrat, sans-serif`;
+    const linhas = Math.ceil(raio / entre), colunas = Math.ceil(raio / passo) + 1;
+    for (let i = -linhas; i <= linhas; i++) {
+      const desvio = (((i % 2) + 2) % 2) * passo / 2;
+      for (let j = -colunas; j <= colunas; j++) {
+        const cx = j * passo + desvio, cy = i * entre;
+        x.drawImage(l, cx - lg / 2, cy - ag / 2, lg, ag);
+        x.fillText('USADAS DE', cx + passo / 2, cy - corpo * .6); x.fillText('PROCEDÊNCIA', cx + passo / 2, cy + corpo * .6);
+      }
+    }
+    x.restore();
 
     const g = x.createLinearGradient(0, A - faixa * 1.7, 0, A - faixa * .55);
     g.addColorStop(0, 'rgba(26,26,26,0)'); g.addColorStop(1, 'rgba(26,26,26,.9)');
