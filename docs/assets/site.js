@@ -85,7 +85,7 @@ function abrir(id) {
     return;
   }
   document.title = `${m.nome} | Máquinas Nortão`;
-  const fotos = fotosDe(m), muitas = fotos.length > 1, vendida = m.status === 'vendida';
+  const fotos = fotosDe(m), destaques = fotos.slice(0, 3), muitas = destaques.length > 1, vendida = m.status === 'vendida';
   const dados = [['Marca', m.marca], ['Modelo', m.modelo], ['Ano', m.ano], ['Horas de uso', m.horas != null ? `${numero(m.horas)} h` : ''], ['Localização', m.cidade],
     ...(Array.isArray(m.detalhes) ? m.detalhes : []).map((d) => [d?.nome, d?.valor])].filter((d) => d[0] && d[1]);
   const parecidas = maquinas.filter((x) => x.id !== m.id && x.status !== 'vendida' && x.categoria === m.categoria).slice(0, 4);
@@ -93,10 +93,11 @@ function abrir(id) {
   const verde = `<a class="verde" href="${esc(zap(mensagem(m)))}" target="_blank" rel="noopener">${ICONE}<span>${vendida ? 'Quero uma parecida' : 'Quero saber o valor'}</span><svg class="ir" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>`;
   el.innerHTML = `<section class="passarela" aria-label="Fotos em destaque">
       <a class="voltar" href="#maquinas">Voltar para as máquinas</a>
-      <div class="trilho" tabindex="0">${fotos.length ? fotos.map((f, i) => `<img src="${esc(f)}" alt="${esc(m.nome)}, foto ${i + 1}">`).join('') : '<img class="sem" src="assets/logo.svg" alt="Fotos em breve">'}</div>
+      <div class="titulo"><p class="etiquetas"><span class="cod">Código ${cod(m)}</span><span>${esc(m.categoria)}</span>${SELO[m.status] ? `<span class="${esc(m.status)}">${SELO[m.status]}</span>` : ''}</p><h1>${esc(m.nome)}</h1>
+        <p class="sub">${[m.ano && `Ano ${esc(m.ano)}`, m.horas != null && `${numero(m.horas)} horas de uso`, m.cidade && esc(m.cidade)].filter(Boolean).join(', ') || 'Usada de procedência e com preço justo'}</p></div>
+      <div class="palco" tabindex="0" aria-label="Fotos principais">${destaques.length ? destaques.map((f, i) => `<img src="${esc(f)}" alt="${esc(m.nome)}, foto ${i + 1}" data-pos="${[0, 1, -1][i]}" draggable="false">`).join('') : '<img class="sem" src="assets/logo.svg" alt="Fotos em breve" data-pos="0">'}</div>
       ${muitas ? `<div class="controles">${seta('ant', 'Foto anterior', 'M15 5l-7 7 7 7')}<button type="button" class="pausa">Pausar</button>${seta('prox', 'Próxima foto', 'M9 5l7 7-7 7')}</div>` : ''}</section>
     <section class="ficha">
-      <div class="titulo"><p class="etiquetas"><span class="cod">Código ${cod(m)}</span><span>${esc(m.categoria)}</span>${SELO[m.status] ? `<span class="${esc(m.status)}">${SELO[m.status]}</span>` : ''}</p><h1>${esc(m.nome)}</h1></div>
       ${dados.length ? `<dl class="dados-grade">${dados.map(([n, v]) => `<div><dt>${esc(n)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
       ${m.descricao ? `<div class="texto"><h2>Sobre a máquina</h2><p>${esc(m.descricao)}</p></div>` : ''}
       <div class="chamada"><div class="chamada-texto">
@@ -133,19 +134,27 @@ function animar(p) {
   });
 }
 
-// fotos passando sozinhas para o lado; param quando a pessoa mexe, pausa ou prefere menos movimento
+// três fotos em destaque: a do meio na frente, as outras atrás; giram sozinhas
 function passar(el) {
-  const t = $('.trilho', el), itens = [...t.children], pausa = $('.pausa', el);
-  let parado = matchMedia('(prefers-reduced-motion: reduce)').matches, sobre = false, i = 0;
-  const alvo = (n) => itens[n].offsetLeft - (t.clientWidth - itens[n].offsetWidth) / 2;
-  const ir = (n) => { i = (n + itens.length) % itens.length; t.scrollTo({ left: alvo(i), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); };
+  const t = $('.palco', el), itens = [...t.children], pausa = $('.pausa', el), n = itens.length;
+  let parado = matchMedia('(prefers-reduced-motion: reduce)').matches, sobre = false, i = 0, x0 = null;
+  const ir = (k) => {
+    i = (k + n) % n;
+    itens.forEach((x, j) => { const d = (j - i + n) % n; x.dataset.pos = d === 0 ? 0 : d === n - 1 && n > 2 ? -1 : 1; });
+  };
   const texto = () => { pausa.textContent = parado ? 'Passar fotos' : 'Pausar'; };
   $('.ant', el).onclick = () => ir(i - 1); $('.prox', el).onclick = () => ir(i + 1);
   pausa.onclick = () => { parado = !parado; texto(); if (!parado) ir(i + 1); };
-  t.onpointerenter = () => { sobre = true; }; t.onpointerleave = () => { sobre = false; };
-  t.onscrollend = () => { const c = t.scrollLeft + t.clientWidth / 2; i = itens.reduce((m, x, k) => (Math.abs(x.offsetLeft + x.offsetWidth / 2 - c) < Math.abs(itens[m].offsetLeft + itens[m].offsetWidth / 2 - c) ? k : m), 0); };
+  t.onpointerenter = (e) => { sobre = e.pointerType === 'mouse'; }; t.onpointerleave = () => { sobre = false; };
+  t.onpointerdown = (e) => { x0 = e.clientX; };
+  t.onpointerup = (e) => {
+    const d = x0 == null ? 0 : e.clientX - x0; x0 = null;
+    if (Math.abs(d) > 36) ir(i + (d < 0 ? 1 : -1));
+    else { const k = itens.indexOf(e.target); if (k >= 0 && k !== i) ir(k); }
+  };
+  t.onpointercancel = () => { x0 = null; };
   t.onkeydown = (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); ir(i + d); } };
-  relogio = setInterval(() => { if (!parado && !sobre && !document.hidden && !document.querySelector('dialog[open]')) ir(i + 1); }, 3200);
+  relogio = setInterval(() => { if (!parado && !sobre && !document.hidden && !document.querySelector('dialog[open]')) ir(i + 1); }, 3600);
   texto();
 }
 
