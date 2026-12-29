@@ -7,7 +7,7 @@
 <title>Administração | Máquinas Nortão</title>
 <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/site.css?v=2">
 <style>
 .entrar{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(circle at 50% 30%,#4b4945,var(--pt) 70%)}
 .entrar form{width:min(100%,410px);display:grid;gap:16px;background:#fff;border-radius:28px;padding:34px 30px}
@@ -77,16 +77,15 @@ dialog{border:0;border-radius:24px;padding:28px;width:min(420px,calc(100vw - 32p
         <label class="campo">Modelo<input id="c-modelo" maxlength="80"></label>
         <label class="campo par">Ano<input id="c-ano" inputmode="numeric" maxlength="4"></label>
         <label class="campo par">Horas de uso<input id="c-horas" inputmode="numeric"></label>
-        <label class="campo">Preço (R$)<input id="c-preco" inputmode="decimal" placeholder="Vazio: sob consulta"></label>
-        <label class="campo meio">Cidade<input id="c-cidade" maxlength="120"></label>
-        <label class="campo meio">Situação<select id="c-status"><option value="disponivel">Disponível</option><option value="reservada">Reservada</option><option value="vendida">Vendida</option></select></label>
+        <label class="campo">Cidade<input id="c-cidade" maxlength="120"></label>
+        <label class="campo cheio">Situação<select id="c-status"><option value="disponivel">Disponível</option><option value="reservada">Reservada</option><option value="vendida">Vendida</option></select></label>
         <label class="campo cheio">Descrição<textarea id="c-descricao" maxlength="4000"></textarea></label>
         <div class="cheio"><p style="font-weight:700;margin:0 0 10px">Mais detalhes, se tiver (motor, potência, peso, pneus, documentação)</p><div id="detalhes"></div><button type="button" class="link" id="mais-detalhe">Adicionar detalhe</button></div>
         <div class="cheio opcoes"><label><input type="checkbox" id="c-publicada" checked> Mostrar no site</label><label><input type="checkbox" id="c-destaque"> Destacar no topo</label></div>
       </div>
       <datalist id="marcas"></datalist>
       <div class="acoes"><button class="botao grande" id="salvar">Salvar máquina</button><button type="button" class="link" id="excluir" hidden>Excluir máquina</button></div>
-      <p>Campos vazios não aparecem no site. Só o nome é obrigatório.</p>
+      <p>Campos vazios não aparecem no site. Só o nome é obrigatório. Não coloque valores: o site direciona para o WhatsApp.</p>
     </form>
   </div>
 </div>
@@ -94,8 +93,8 @@ dialog{border:0;border-radius:24px;padding:28px;width:min(420px,calc(100vw - 32p
 <dialog id="confirma"><h2 style="font-size:24px">Excluir esta máquina?</h2><p>Ela e as fotos saem do site e não dá para desfazer. Se ela foi vendida, prefira mudar a situação para Vendida.</p>
 <form method="dialog" class="acoes"><button class="botao perigo" value="sim">Excluir</button><button class="link" value="nao" autofocus>Cancelar</button></form></dialog>
 <script src="vendor/supabase.js"></script>
-<script src="assets/config.js"></script>
-<script src="assets/marca.js"></script>
-<script src="assets/admin.js"></script>
+<script src="assets/config.js?v=2"></script>
+<script src="assets/marca.js?v=2"></script>
+<script src="assets/admin.js?v=2"></script>
 </body>
 </html>

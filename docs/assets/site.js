@@ -2,17 +2,20 @@
 const $ = (s, p = document) => p.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const plano = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const dinheiro = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const numero = (v) => Number(v).toLocaleString('pt-BR');
 const zap = (t) => `https://wa.me/${MN.zap}?text=${encodeURIComponent(t)}`;
 const urlFoto = (f) => (/^(https:\/\/|fotos\/)/.test(f?.url || '') ? f.url : '');
 const SELO = { reservada: 'Reservada', vendida: 'Vendida' };
 const TITULO = document.title;
-let maquinas = [], categoria = '', falhou = false;
+let relogio, maquinas = [], categoria = '', falhou = false;
 
 document.querySelectorAll('[data-zap]').forEach((a) => { a.href = zap(a.dataset.zap || 'Olá! Vim pelo site da Máquinas Nortão.'); });
 
-const preco = (m) => (m.preco > 0 ? dinheiro(m.preco) : 'Preço sob consulta');
+const linkDe = (m) => location.href.split('#')[0] + '#maquina-' + m.id;
+const mensagem = (m) => (m.status === 'vendida'
+  ? `Olá! Vi no site que esta máquina foi vendida: ${m.nome}. Vocês têm outra parecida?\n${linkDe(m)}`
+  : `Olá! Vi esta máquina no site e quero saber o valor e mais informações:\n${m.nome}\n${linkDe(m)}`);
+const ICONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.7-5.2A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.500 11.5h.01"/></svg>';
 const fotosDe = (m) => (Array.isArray(m.fotos) ? m.fotos : []).map(urlFoto).filter(Boolean);
 
 function cartao(m) {
@@ -23,7 +26,7 @@ function cartao(m) {
     <div class="foto">${foto ? `<img src="${esc(foto)}" alt="${esc(m.nome)}" loading="lazy">` : '<img class="sem" src="assets/logo-branca.svg" alt="">'}
     ${selo ? `<span class="selo ${esc(m.status)}">${selo}</span>` : ''}</div>
     <div class="info"><span class="tipo">${esc(m.categoria)}</span><h3>${esc(m.nome)}</h3>
-    ${dados ? `<p class="dados">${dados}</p>` : ''}<p class="preco">${m.status === 'vendida' ? 'Vendida' : preco(m)}</p></div></a>`;
+    ${dados ? `<p class="dados">${dados}</p>` : ''}<p class="preco">${m.status === 'vendida' ? 'Vendida' : 'Consultar valor'}</p></div></a>`;
 }
 
 const base = () => maquinas.filter((m) => $('#f-vendidas').checked || m.status !== 'vendida');
@@ -51,8 +54,6 @@ function listar() {
   const fim = (v, pior) => (v == null ? pior : Number(v));
   const ordens = {
     novas: (a, z) => z.destaque - a.destaque || z.criada_em.localeCompare(a.criada_em),
-    menor: (a, z) => fim(a.preco, Infinity) - fim(z.preco, Infinity) || 0,
-    maior: (a, z) => fim(z.preco, -1) - fim(a.preco, -1),
     ano: (a, z) => fim(z.ano, 0) - fim(a.ano, 0),
     horas: (a, z) => fim(a.horas, 1e12) - fim(z.horas, 1e12),
   };
@@ -83,40 +84,58 @@ function abrir(id) {
     return;
   }
   document.title = `${m.nome} | Máquinas Nortão`;
-  const fotos = fotosDe(m), muitas = fotos.length > 1;
-  const dados = [['Categoria', m.categoria], ['Marca', m.marca], ['Modelo', m.modelo], ['Ano', m.ano], ['Horas de uso', m.horas != null ? `${numero(m.horas)} h` : ''], ['Localização', m.cidade]].filter((d) => d[1]);
-  const extras = (Array.isArray(m.detalhes) ? m.detalhes : []).filter((d) => d?.nome && d?.valor);
+  const fotos = fotosDe(m), muitas = fotos.length > 1, vendida = m.status === 'vendida';
+  const dados = [['Marca', m.marca], ['Modelo', m.modelo], ['Ano', m.ano], ['Horas de uso', m.horas != null ? `${numero(m.horas)} h` : ''], ['Localização', m.cidade],
+    ...(Array.isArray(m.detalhes) ? m.detalhes : []).map((d) => [d?.nome, d?.valor])].filter((d) => d[0] && d[1]);
   const parecidas = maquinas.filter((x) => x.id !== m.id && x.status !== 'vendida' && x.categoria === m.categoria).slice(0, 4);
-  const link = location.href.split('#')[0] + '#maquina-' + m.id;
   const seta = (c, n, d) => `<button type="button" class="seta ${c}" aria-label="${n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></button>`;
-  el.innerHTML = `<section class="ficha"><a class="voltar" href="#maquinas">Voltar para as máquinas</a>
-    <div class="ficha-grade"><div class="galeria"><div style="position:relative"><div class="trilho" tabindex="0" aria-label="Fotos">${fotos.length ? fotos.map((f, i) => `<img src="${esc(f)}" alt="${esc(m.nome)}, foto ${i + 1}" ${i ? 'loading="lazy"' : ''}>`).join('') : '<img src="assets/logo.svg" alt="Sem foto por enquanto" style="padding:18%">'}</div>
-      ${muitas ? seta('ant', 'Foto anterior', 'M15 5l-7 7 7 7') + seta('prox', 'Próxima foto', 'M9 5l7 7-7 7') : ''}</div>
-      ${muitas ? `<div class="minis">${fotos.map((f, i) => `<button type="button" aria-label="Ver foto ${i + 1}" aria-current="${!i}"><img src="${esc(f)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>
-    <div class="resumo">${SELO[m.status] ? `<span class="selo ${esc(m.status)}">${SELO[m.status]}</span>` : ''}<h1>${esc(m.nome)}</h1>
-      ${m.status === 'vendida' ? '' : `<p class="preco">${preco(m)}</p>`}
-      <dl>${dados.map(([n, v]) => `<div><dt>${n}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-      <a class="botao grande" href="${esc(zap(m.status === 'vendida' ? `Olá! Vi no site que a ${m.nome} foi vendida. Vocês têm outra parecida?` : `Olá! Tenho interesse nesta máquina: ${m.nome}. ${link}`))}" target="_blank" rel="noopener">${m.status === 'vendida' ? 'Quero uma parecida' : 'Tenho interesse'}</a>
-      <button type="button" class="link" id="copiar">Copiar link desta máquina</button></div></div>
-    <div class="texto">${extras.length ? `<h2>Mais detalhes</h2><ul class="lista">${extras.map((d) => `<li><span>${esc(d.nome)}</span><b>${esc(d.valor)}</b></li>`).join('')}</ul>` : ''}
-      ${m.descricao ? `<h2>Sobre a máquina</h2><p>${esc(m.descricao)}</p>` : ''}</div>
-    ${parecidas.length ? `<div class="parecidas"><h2>Do mesmo tipo</h2><div class="grade">${parecidas.map(cartao).join('')}</div></div>` : ''}</section>`;
+  const verde = `<a class="verde" href="${esc(zap(mensagem(m)))}" target="_blank" rel="noopener">${ICONE}<span>${vendida ? 'Quero uma parecida' : 'Consultar valor no WhatsApp'}</span></a>`;
+  el.innerHTML = `<section class="passarela" aria-label="Fotos em destaque">
+      <a class="voltar" href="#maquinas">Voltar para as máquinas</a>
+      <div class="trilho" tabindex="0">${fotos.length ? fotos.map((f, i) => `<img src="${esc(f)}" alt="${esc(m.nome)}, foto ${i + 1}">`).join('') : '<img class="sem" src="assets/logo.svg" alt="Fotos em breve">'}</div>
+      ${muitas ? `<div class="controles">${seta('ant', 'Foto anterior', 'M15 5l-7 7 7 7')}<button type="button" class="pausa">Pausar</button>${seta('prox', 'Próxima foto', 'M9 5l7 7-7 7')}</div>` : ''}</section>
+    <section class="ficha">
+      <div class="titulo"><p class="etiquetas"><span>${esc(m.categoria)}</span>${SELO[m.status] ? `<span class="${esc(m.status)}">${SELO[m.status]}</span>` : ''}</p><h1>${esc(m.nome)}</h1></div>
+      <div class="ficha-grade"><div>
+        ${dados.length ? `<dl class="dados-grade">${dados.map(([n, v]) => `<div><dt>${esc(n)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+        ${m.descricao ? `<div class="texto"><h2>Sobre a máquina</h2><p>${esc(m.descricao)}</p></div>` : ''}</div>
+      <aside class="chamada"><h2>${vendida ? 'Esta máquina já foi vendida' : 'Quer saber o valor?'}</h2>
+        <p>${vendida ? 'Fale com a gente e conte o que você procura.' : 'Por política da empresa, não divulgamos valores no site. Chame no WhatsApp e receba o valor e todas as informações desta máquina.'}</p>
+        ${verde}<p class="numero">(66) 99227-0456</p>
+        <p class="local">Somos de Matupá/MT e atendemos toda a região do Nortão.</p>
+        <button type="button" class="link" id="copiar">Copiar link desta máquina</button></aside></div>
+      ${fotos.length ? `<div class="galeria"><h2>Galeria</h2><div class="mosaico">${fotos.map((f, i) => `<button type="button" data-foto="${i}" aria-label="Ampliar foto ${i + 1}"><img src="${esc(f)}" alt="" loading="lazy"></button>`).join('')}</div></div>` : ''}
+      ${parecidas.length ? `<div class="parecidas"><h2>Do mesmo tipo</h2><div class="grade">${parecidas.map(cartao).join('')}</div></div>` : ''}</section>
+    <div class="fixo">${verde}</div>
+    <dialog class="ampliada" aria-label="Foto ampliada"><img alt=""><button type="button" class="botao">Fechar</button></dialog>`;
   $('#copiar').onclick = async (e) => {
-    try { await navigator.clipboard.writeText(link); e.target.textContent = 'Link copiado'; } catch { e.target.textContent = link; }
+    try { await navigator.clipboard.writeText(linkDe(m)); e.target.textContent = 'Link copiado'; } catch { e.target.textContent = linkDe(m); }
   };
-  if (muitas) {
-    const t = $('.trilho', el), minis = [...el.querySelectorAll('.minis button')];
-    const atual = () => Math.round(t.scrollLeft / t.clientWidth);
-    const ir = (i) => t.scrollTo({ left: ((i + fotos.length) % fotos.length) * t.clientWidth });
-    $('.ant', el).onclick = () => ir(atual() - 1); $('.prox', el).onclick = () => ir(atual() + 1);
-    minis.forEach((b, i) => { b.onclick = () => ir(i); });
-    t.onscroll = () => minis.forEach((b, i) => b.setAttribute('aria-current', i === atual()));
-    t.onkeydown = (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); ir(atual() + d); } };
-  }
+  const d = $('.ampliada', el);
+  el.querySelectorAll('[data-foto]').forEach((b) => { b.onclick = () => { const i = $('img', d); i.src = fotos[b.dataset.foto]; i.alt = `${m.nome}, foto ${+b.dataset.foto + 1}`; d.showModal(); }; });
+  d.onclick = (e) => { if (e.target.tagName !== 'IMG') d.close(); };
+  if (muitas) passar(el);
+}
+
+// fotos passando sozinhas para o lado; param quando a pessoa mexe, pausa ou prefere menos movimento
+function passar(el) {
+  const t = $('.trilho', el), itens = [...t.children], pausa = $('.pausa', el);
+  let parado = matchMedia('(prefers-reduced-motion: reduce)').matches, sobre = false, i = 0;
+  const alvo = (n) => itens[n].offsetLeft - (t.clientWidth - itens[n].offsetWidth) / 2;
+  const ir = (n) => { i = (n + itens.length) % itens.length; t.scrollTo({ left: alvo(i), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); };
+  const texto = () => { pausa.textContent = parado ? 'Passar fotos' : 'Pausar'; };
+  $('.ant', el).onclick = () => ir(i - 1); $('.prox', el).onclick = () => ir(i + 1);
+  pausa.onclick = () => { parado = !parado; texto(); if (!parado) ir(i + 1); };
+  t.onpointerenter = () => { sobre = true; }; t.onpointerleave = () => { sobre = false; };
+  t.onscrollend = () => { const c = t.scrollLeft + t.clientWidth / 2; i = itens.reduce((m, x, k) => (Math.abs(x.offsetLeft + x.offsetWidth / 2 - c) < Math.abs(itens[m].offsetLeft + itens[m].offsetWidth / 2 - c) ? k : m), 0); };
+  t.onkeydown = (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); ir(i + d); } };
+  relogio = setInterval(() => { if (!parado && !sobre && !document.hidden && !document.querySelector('dialog[open]')) ir(i + 1); }, 3200);
+  texto();
 }
 
 function rota() {
   const h = location.hash.slice(1);
+  clearInterval(relogio);
   if (h.startsWith('maquina-')) { abrir(h.slice(8)); scrollTo({ top: 0, behavior: 'instant' }); return; }
   $('#maquina').hidden = true; $('#inicio').hidden = false; document.title = TITULO;
   if (h === 'maquinas') $('#maquinas').scrollIntoView({ behavior: 'instant' });

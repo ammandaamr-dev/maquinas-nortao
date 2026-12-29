@@ -2,7 +2,7 @@
 const $ = (s, p = document) => p.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const db = supabase.createClient(MN.url, MN.chave, { auth: { storageKey: 'mn-admin' } });
-const CAMPOS = ['nome', 'categoria', 'marca', 'modelo', 'ano', 'horas', 'preco', 'cidade', 'descricao', 'status'];
+const CAMPOS = ['nome', 'categoria', 'marca', 'modelo', 'ano', 'horas', 'cidade', 'descricao', 'status'];
 let maquinas = [], atual = null, fotos = [], removidas = [], ocupado = 0, sujo = false, sessaoIA = 0;
 
 let relogio;
@@ -74,7 +74,6 @@ function editar(m) {
   const cats = [...new Set([...MN.categorias, m?.categoria].filter(Boolean))];
   $('#c-categoria').innerHTML = '<option value="">Escolha ou use a IA</option>' + cats.map((c) => `<option>${esc(c)}</option>`).join('');
   CAMPOS.forEach((c) => { $('#c-' + c).value = m?.[c] ?? (c === 'status' ? 'disponivel' : ''); });
-  $('#c-preco').value = m?.preco != null ? Number(m.preco).toLocaleString('pt-BR') : '';
   $('#c-publicada').checked = m ? m.publicada : true; $('#c-destaque').checked = !!m?.destaque;
   $('#detalhes').innerHTML = ''; (m?.detalhes || []).forEach(linhaDetalhe);
   $('#titulo-editor').textContent = m ? 'Editar máquina' : 'Nova máquina';
@@ -153,7 +152,6 @@ $('#ia-botao').onclick = identificar;
 
 // ---------- salvar e excluir
 const inteiro = (v) => { const d = String(v).replace(/\D/g, ''); return d ? Number(d) : null; };
-const valor = (v) => { const t = String(v).replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); return t && isFinite(t) ? Number(t) : null; };
 $('#editor').onsubmit = async (e) => {
   e.preventDefault(); if (ocupado) return;
   const texto = (c) => $('#c-' + c).value.trim() || null;
@@ -174,7 +172,7 @@ $('#editor').onsubmit = async (e) => {
     }
     const linha = {
       nome: texto('nome'), categoria: texto('categoria') || 'Outras', marca: texto('marca'), modelo: texto('modelo'), ano,
-      horas: inteiro($('#c-horas').value), preco: valor($('#c-preco').value), cidade: texto('cidade'), descricao: texto('descricao'),
+      horas: inteiro($('#c-horas').value), preco: null, cidade: texto('cidade'), descricao: texto('descricao'),
       status: $('#c-status').value, detalhes: sobra, publicada: $('#c-publicada').checked, destaque: $('#c-destaque').checked,
       fotos: fotos.map((f) => (f.blob ? { url: f.novaUrl, caminho: f.novoCaminho } : { url: f.url, ...(f.caminho && { caminho: f.caminho }) })),
       atualizada_em: new Date().toISOString(),
