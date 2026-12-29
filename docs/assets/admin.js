@@ -34,28 +34,91 @@ $('#form-entrar').onsubmit = async (e) => {
 };
 $('#sair').onclick = async () => { await db.auth.signOut({ scope: 'local' }); location.reload(); };
 
+// ---------- dados privados (tabela mn_controle, só administradores leem)
+const PRIV = ['cliente', 'numero', 'contato', 'preco', 'anotacoes'];
+let controle = {}, filtro = 'todas';
+const reais = (v) => (v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }));
+// aceita 380000, 380.000, 380.000,50, R$ 380 mil e 1,2 milhão; devolve null se vazio e NaN se não entender
+function lerPreco(t) {
+  let s = String(t).toLowerCase().replace(/r\$|\s/g, ''); if (!s) return null;
+  let vezes = 1;
+  if (/(milhão|milhao|milhões|milhoes|mi)$/.test(s)) vezes = 1e6; else if (/mil$/.test(s)) vezes = 1e3;
+  s = s.replace(/(milhão|milhao|milhões|milhoes|mil|mi)$/, '');
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s) || /^\d+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  else if (!/^\d+\.\d{1,2}$/.test(s)) return NaN;
+  return Math.round(Number(s) * vezes * 100) / 100;
+}
+function lerPrivado(caixa) {
+  const d = {};
+  PRIV.forEach((c) => { const v = $(`[data-p=${c}]`, caixa).value.trim(); d[c] = c === 'preco' ? lerPreco(v) : v || null; });
+  return d;
+}
+function encherPrivado(caixa, d = {}) { PRIV.forEach((c) => { $(`[data-p=${c}]`, caixa).value = c === 'preco' ? reais(d[c]) : d[c] ?? ''; }); }
+async function salvarPrivado(id, d) {
+  controle[id] = d; // já vale na tela, mesmo se abrir o editor antes de o banco responder
+  const { error } = await db.from('mn_controle').upsert({ maquina_id: id, ...d, atualizada_em: new Date().toISOString() });
+  return !error;
+}
+function zap(n) { let d = String(n || '').replace(/\D/g, ''); if (d.length === 10 || d.length === 11) d = '55' + d; return d.length >= 12 && d.length <= 13 ? `https://wa.me/${d}` : ''; }
+
 // ---------- lista
 async function carregar() {
-  const { data, error } = await db.from('mn_maquinas').select('*').order('criada_em', { ascending: false });
-  if (error) { avisar('Não foi possível carregar as máquinas.', true); return; }
-  maquinas = data; listar();
+  const [a, b] = await Promise.all([db.from('mn_maquinas').select('*').order('codigo', { ascending: false }), db.from('mn_controle').select('*')]);
+  if (a.error || b.error) { avisar('Não foi possível carregar as máquinas.', true); return; }
+  maquinas = a.data; controle = Object.fromEntries(b.data.map((c) => [c.maquina_id, c])); listar();
 }
+const cod = (m) => String(m.codigo ?? '').padStart(4, '0');
+const simples = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const FILTROS = { todas: ['Todas', () => true], site: ['No site', (m) => m.publicada], fora: ['Fora do site', (m) => !m.publicada], vendida: ['Vendidas', (m) => m.status === 'vendida'] };
+function resumir() { $('#resumo').innerHTML = Object.entries(FILTROS).map(([k, [n, f]]) => `<button type="button" data-f="${k}" aria-pressed="${k === filtro}">${n}<b>${maquinas.filter(f).length}</b></button>`).join(''); }
+function chamar(id) { const u = zap(controle[id]?.numero); return u ? `<a class="chamar" href="${u}" target="_blank" rel="noopener">Abrir WhatsApp do cliente</a>` : ''; }
+const resumoPriv = (id) => { const c = controle[id] || {}; return [c.cliente, reais(c.preco)].filter(Boolean).join(' · ') || 'Sem dados do cliente'; };
 function listar() {
   const nomes = { disponivel: 'Disponível', reservada: 'Reservada', vendida: 'Vendida' };
-  $('#lista').innerHTML = maquinas.map((m) => `<article class="linha" data-id="${esc(m.id)}">
-    <img class="mini" src="${esc(urlFoto(m.fotos[0]) || 'assets/logo-branca.svg')}" alt="" ${m.fotos[0] ? '' : 'style="object-fit:contain;padding:10px"'}>
-    <div><h3>${esc(m.nome)}</h3><p><b>${String(m.codigo ?? '').padStart(4, '0')}</b> · ${esc(m.categoria)}${m.publicada ? '' : ' · <b>Oculta do site</b>'}</p></div>
-    <select aria-label="Situação de ${esc(m.nome)}">${Object.entries(nomes).map(([v, n]) => `<option value="${v}" ${v === m.status ? 'selected' : ''}>${n}</option>`).join('')}</select>
-    <button class="botao" type="button">Editar</button></article>`).join('')
-    || '<div class="vazio"><img src="assets/escavadeira-lado.webp" alt=""><h3>Nenhuma máquina ainda.</h3><p>Toque em Nova máquina, escolha as fotos e deixe a IA começar o cadastro.</p></div>';
+  resumir();
+  const q = simples($('#procura').value.trim()), digitos = q.replace(/\D/g, '');
+  const vis = maquinas.filter(FILTROS[filtro][1]).filter((m) => {
+    if (!q) return true; const c = controle[m.id] || {};
+    return simples([cod(m), m.nome, m.categoria, m.marca, m.modelo, c.cliente, c.numero, c.contato].join(' ')).includes(q) || (digitos.length > 3 && String(c.numero || '').replace(/\D/g, '').includes(digitos));
+  });
+  $('#lista').innerHTML = vis.map((m) => `<article class="linha ${m.publicada ? '' : 'fora'}" data-id="${esc(m.id)}">
+    <div class="cima"><img class="mini" src="${esc(urlFoto(m.fotos[0]) || 'assets/logo-branca.svg')}" alt="" ${m.fotos[0] ? '' : 'style="object-fit:contain;padding:10px"'}>
+    <div><h3>${esc(m.nome)}</h3><p><b>${cod(m)}</b> · ${[m.categoria, m.ano, m.horas != null && `${m.horas.toLocaleString('pt-BR')} h`].filter(Boolean).map(esc).join(' · ')}</p></div>
+    <label class="chave"><input type="checkbox" role="switch" data-site ${m.publicada ? 'checked' : ''}><span>${m.publicada ? 'Aparece no site' : 'Não aparece'}</span></label>
+    <div class="fim" style="display:flex;gap:10px"><select aria-label="Situação de ${esc(m.nome)}">${Object.entries(nomes).map(([v, n]) => `<option value="${v}" ${v === m.status ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <button class="botao" type="button">Editar</button></div></div>
+    <details class="so-voce" ${innerWidth > 760 ? 'open' : ''}><summary>Só você vê<span data-res>${esc(resumoPriv(m.id))}</span></summary><div class="privado">
+      <label class="campo">Nome do cliente<input data-p="cliente" maxlength="120" autocomplete="off"></label>
+      <label class="campo">Número do cliente<input data-p="numero" maxlength="40" autocomplete="off" inputmode="tel"></label>
+      <label class="campo">Outro contato<input data-p="contato" maxlength="160" autocomplete="off"></label>
+      <label class="campo">Preço<input data-p="preco" maxlength="24" autocomplete="off" placeholder="R$"></label>
+      <label class="campo cheio">Anotações<textarea data-p="anotacoes" maxlength="4000"></textarea></label><span class="cheio" data-zap>${chamar(m.id)}</span></div></details></article>`).join('')
+    || (maquinas.length ? '<div class="vazio"><h3>Nenhuma máquina aqui.</h3><p>Troque o filtro ou apague a busca.</p></div>' : '<div class="vazio"><img src="assets/escavadeira-lado.webp" alt=""><h3>Nenhuma máquina ainda.</h3><p>Toque em Nova máquina, escolha as fotos e deixe a IA começar o cadastro.</p></div>');
+  for (const l of $('#lista').querySelectorAll('.linha')) encherPrivado(l, controle[l.dataset.id]);
   $('#marcas').innerHTML = [...new Set(maquinas.map((m) => m.marca).filter(Boolean))].map((v) => `<option value="${esc(v)}">`).join('');
 }
+$('#resumo').onclick = (e) => { const b = e.target.closest('button'); if (b) { filtro = b.dataset.f; listar(); $(`[data-f=${filtro}]`).focus(); } };
+$('#procura').oninput = listar;
 $('#lista').onclick = (e) => { if (e.target.matches('.botao')) editar(maquinas.find((m) => m.id === e.target.closest('.linha').dataset.id)); };
+async function mudar(m, novo, ok) {
+  const { error } = await db.from('mn_maquinas').update({ ...novo, atualizada_em: new Date().toISOString() }).eq('id', m.id);
+  if (error) { avisar('Não foi possível mudar. Tente de novo.', true); return false; }
+  Object.assign(m, novo); avisar(ok); resumir(); return true;
+}
 $('#lista').onchange = async (e) => {
-  const m = maquinas.find((x) => x.id === e.target.closest('.linha').dataset.id), antes = m.status;
-  m.status = e.target.value;
-  const { error } = await db.from('mn_maquinas').update({ status: m.status, atualizada_em: new Date().toISOString() }).eq('id', m.id);
-  if (error) { m.status = antes; listar(); avisar('Não foi possível mudar a situação.', true); } else avisar('Situação atualizada.');
+  const el = e.target, l = el.closest('.linha'), m = maquinas.find((x) => x.id === l.dataset.id);
+  if (el.matches('[data-site]')) {
+    const v = el.checked; el.disabled = true;
+    if (!await mudar(m, { publicada: v }, v ? 'Pronto, já aparece no site.' : 'Pronto, saiu do site.')) el.checked = !v;
+    el.disabled = false; l.classList.toggle('fora', !el.checked); el.nextElementSibling.textContent = el.checked ? 'Aparece no site' : 'Não aparece';
+  } else if (el.matches('select')) {
+    if (!await mudar(m, { status: el.value }, 'Situação atualizada.')) el.value = m.status;
+  } else if (el.dataset.p) {
+    const d = lerPrivado(l);
+    if (Number.isNaN(d.preco)) { avisar('Não entendi o preço. Escreva assim: 380.000', true); return; }
+    if (await salvarPrivado(m.id, d)) { if (el.dataset.p === 'preco') el.value = reais(d.preco); $('[data-zap]', l).innerHTML = chamar(m.id); $('[data-res]', l).textContent = resumoPriv(m.id); avisar('Salvo.'); }
+    else avisar('Não foi possível salvar. Confira a internet e tente de novo.', true);
+  }
 };
 
 // ---------- editor
@@ -76,6 +139,7 @@ function editar(m) {
   CAMPOS.forEach((c) => { $('#c-' + c).value = m?.[c] ?? (c === 'status' ? 'disponivel' : ''); });
   $('#c-publicada').checked = m ? m.publicada : true; $('#c-destaque').checked = !!m?.destaque;
   $('#detalhes').innerHTML = ''; (m?.detalhes || []).forEach(linhaDetalhe);
+  encherPrivado($('#privado'), controle[m?.id]);
   $('#titulo-editor').textContent = m ? 'Editar máquina' : 'Nova máquina';
   $('#excluir').hidden = !m;
   $('#ia-texto').textContent = m ? 'Adicione uma foto nova para usar a IA de novo.' : 'Adicione uma foto e a IA identifica a categoria, a marca e o modelo.';
@@ -178,6 +242,8 @@ $('#editor').onsubmit = async (e) => {
   const ano = inteiro($('#c-ano').value);
   if (!texto('nome')) { avisar('Coloque um nome para o anúncio.', true); $('#c-nome').focus(); return; }
   if (ano && (ano < 1950 || ano > 2100)) { avisar('Confira o ano da máquina.', true); $('#c-ano').focus(); return; }
+  const privado = lerPrivado($('#privado'));
+  if (Number.isNaN(privado.preco)) { avisar('Não entendi o preço. Escreva assim: 380.000', true); $('#privado [data-p=preco]').focus(); return; }
   const sobra = [...$('#detalhes').children].map((l) => ({ nome: l.children[0].value.trim(), valor: l.children[1].value.trim() })).filter((d) => d.nome && d.valor);
   const b = $('#salvar'); ocupado++; b.disabled = true; b.textContent = 'Salvando';
   const enviadas = [];
@@ -199,8 +265,11 @@ $('#editor').onsubmit = async (e) => {
     };
     const { error } = atual ? await db.from('mn_maquinas').update(linha).eq('id', id) : await db.from('mn_maquinas').insert({ id, ...linha });
     if (error) throw error;
+    const guardou = await salvarPrivado(id, privado);
     if (removidas.length) await db.storage.from('mn-fotos').remove(removidas);
-    fechar(); avisar(linha.publicada ? 'Máquina salva e visível no site.' : 'Máquina salva, oculta do site.'); await carregar();
+    fechar(); await carregar();
+    if (guardou) avisar(linha.publicada ? 'Máquina salva e visível no site.' : 'Máquina salva, fora do site.');
+    else avisar('A máquina foi salva, mas os dados do cliente não. Preencha de novo na lista.', true);
   } catch (erro) {
     console.error(erro);
     if (enviadas.length) db.storage.from('mn-fotos').remove(enviadas);

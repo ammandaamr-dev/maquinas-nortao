@@ -7,7 +7,7 @@
 <title>Administração | Máquinas Nortão</title>
 <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="assets/site.css?v=9">
+<link rel="stylesheet" href="assets/site.css?v=10">
 <style>
 .entrar{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(circle at 50% 30%,#4b4945,var(--pt) 70%)}
 .entrar form{width:min(100%,410px);display:grid;gap:16px;background:#fff;border-radius:28px;padding:34px 30px}
@@ -17,10 +17,23 @@
 .campo textarea{min-height:120px;resize:vertical}
 .painel{padding:32px max(5vw,16px) 80px;max-width:1180px;margin:auto}
 .barra{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:24px}
-.linha{display:grid;grid-template-columns:108px minmax(0,1fr) auto auto;gap:18px;align-items:center;background:#fff;border-radius:20px;padding:12px;margin-bottom:12px}
-.linha .mini{width:108px;height:81px;object-fit:cover;border-radius:12px;background:var(--pt);display:block}
-.linha h3{font-size:18px;overflow-wrap:anywhere}.linha p{margin:5px 0 0;color:var(--tx2);font-size:15px}
-.linha select{min-height:44px;border:1px solid #bdbbb3;border-radius:12px;padding:0 10px;background:#fff;font-weight:600}
+.resumo{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.resumo button{min-height:48px;border:2px solid #d3d1c9;border-radius:15px;background:#fff;padding:0 18px;font-weight:700;font-size:15px;cursor:pointer}
+.resumo b{font-size:19px;margin-left:6px}.resumo button[aria-pressed=true]{background:var(--pt);border-color:var(--pt);color:#fff}
+.procura{width:100%;min-height:50px;border:1px solid #bdbbb3;border-radius:15px;padding:0 18px;background:#fff;font-size:16px;margin-bottom:18px}
+.linha{background:#fff;border-radius:24px;padding:18px;margin-bottom:16px;border-left:8px solid #0a7d37}.linha.fora{border-left-color:#a5a39b}
+.cima{display:grid;grid-template-columns:116px minmax(0,1fr) auto auto;gap:18px;align-items:center}
+.linha .mini{width:116px;height:87px;object-fit:cover;border-radius:14px;background:var(--pt);display:block}.fora .mini{filter:grayscale(1);opacity:.65}
+.linha h3{font-size:19px;overflow-wrap:anywhere}.linha p{margin:5px 0 0;color:var(--tx2);font-size:15px}
+.linha select{min-height:46px;border:1px solid #bdbbb3;border-radius:13px;padding:0 10px;background:#fff;font-weight:600}
+.chave{display:flex;align-items:center;gap:12px;min-height:46px;cursor:pointer;font-weight:800;font-size:15px;width:max-content}
+.chave input{appearance:none;flex:none;width:58px;height:32px;margin:0;border-radius:16px;background:#a5a39b;position:relative;cursor:pointer;transition:background .2s}
+.chave input::after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:translate .2s}
+.chave input:checked{background:#0a7d37}.chave input:checked::after{translate:26px 0}.chave input:focus-visible{outline:3px solid var(--am);outline-offset:3px}
+.privado{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 14px;margin-top:16px;padding:16px;border-radius:18px;background:#fff6dc}
+.so-voce{margin-top:16px;border-radius:18px;background:#fff6dc}.so-voce .privado{margin:0;padding-top:4px}.so-voce summary{cursor:pointer;padding:14px 16px;font-weight:800;font-size:15px}.so-voce summary span{margin-left:12px;font-weight:600}
+.privado .cheio{grid-column:1/-1}.privado .campo{font-size:14px}.privado .campo input,.privado .campo textarea{min-height:44px}.privado .campo textarea{min-height:64px}
+.privado>p{grid-column:1/-1;margin:0;color:var(--pt);font-weight:800;font-size:15px}.privado .chamar{justify-self:start;font-weight:700;font-size:14px;min-height:32px}
 .editor{background:#fff;border-radius:28px;padding:clamp(18px,3vw,36px)}
 .campos{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px}
 .campos>*{grid-column:span 2}.campos .meio{grid-column:span 3}.campos .cheio{grid-column:1/-1}
@@ -42,7 +55,9 @@
 dialog{border:0;border-radius:24px;padding:28px;width:min(420px,calc(100vw - 32px))}dialog::backdrop{background:rgba(0,0,0,.6)}
 .perigo{background:#a51d12;color:#fff}.perigo:hover{background:#8a160d}
 @media(max-width:760px){.campos>*,.campos .meio{grid-column:1/-1}.campos .par{grid-column:span 3}
-.linha{grid-template-columns:84px minmax(0,1fr)}.linha .mini{width:84px;height:64px}.linha select{width:100%}}
+.linha{padding:14px}.cima{grid-template-columns:84px minmax(0,1fr);gap:14px}.linha .mini{width:84px;height:64px}.cima .chave,.cima .fim{grid-column:1/-1}.cima .fim{display:grid;grid-template-columns:1fr 1fr}
+.privado{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}}
+@media(max-width:420px){.privado{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -63,6 +78,8 @@ dialog{border:0;border-radius:24px;padding:28px;width:min(420px,calc(100vw - 32p
   <div class="painel">
     <section id="lista-tela">
       <div class="barra"><h1 style="font-size:34px">Suas máquinas</h1><button class="botao escuro" id="nova">Nova máquina</button></div>
+      <div class="resumo" id="resumo" role="group" aria-label="Filtrar máquinas"></div>
+      <label><span class="oculto">Procurar máquina ou cliente</span><input class="procura" id="procura" type="search" placeholder="Procurar por máquina, código, cliente ou número"></label>
       <div id="lista"></div>
     </section>
     <form class="editor" id="editor" hidden novalidate>
@@ -81,11 +98,17 @@ dialog{border:0;border-radius:24px;padding:28px;width:min(420px,calc(100vw - 32p
         <label class="campo cheio">Situação<select id="c-status"><option value="disponivel">Disponível</option><option value="reservada">Reservada</option><option value="vendida">Vendida</option></select></label>
         <label class="campo cheio">Descrição<textarea id="c-descricao" maxlength="4000"></textarea></label>
         <div class="cheio"><p style="font-weight:700;margin:0 0 10px">Mais detalhes, se tiver (motor, potência, peso, pneus, documentação)</p><div id="detalhes"></div><button type="button" class="link" id="mais-detalhe">Adicionar detalhe</button></div>
-        <div class="cheio opcoes"><label><input type="checkbox" id="c-publicada" checked> Mostrar no site</label><label><input type="checkbox" id="c-destaque"> Destacar no topo</label></div>
+        <div class="cheio opcoes"><label><input type="checkbox" id="c-publicada" checked> Aparecer no site</label><label><input type="checkbox" id="c-destaque"> Destacar no topo</label></div>
       </div>
       <datalist id="marcas"></datalist>
+      <div class="privado" id="privado"><p>Só você vê. Nada daqui vai para o site.</p>
+        <label class="campo">Nome do cliente<input data-p="cliente" maxlength="120" autocomplete="off"></label>
+        <label class="campo">Número do cliente<input data-p="numero" maxlength="40" autocomplete="off" inputmode="tel"></label>
+        <label class="campo">Outro contato<input data-p="contato" maxlength="160" autocomplete="off"></label>
+        <label class="campo">Preço<input data-p="preco" maxlength="24" autocomplete="off" placeholder="R$"></label>
+        <label class="campo cheio">Anotações<textarea data-p="anotacoes" maxlength="4000"></textarea></label></div>
       <div class="acoes"><button class="botao grande" id="salvar">Salvar máquina</button><button type="button" class="link" id="excluir" hidden>Excluir máquina</button></div>
-      <p>Campos vazios não aparecem no site. Só o nome é obrigatório. Não coloque valores: o site direciona para o WhatsApp.</p>
+      <p>Campos vazios não aparecem no site. Só o nome é obrigatório. O preço fica só na parte amarela, que não aparece para o público.</p>
     </form>
   </div>
 </div>
@@ -93,8 +116,8 @@ dialog{border:0;border-radius:24px;padding:28px;width:min(420px,calc(100vw - 32p
 <dialog id="confirma"><h2 style="font-size:24px">Excluir esta máquina?</h2><p>Ela e as fotos saem do site e não dá para desfazer. Se ela foi vendida, prefira mudar a situação para Vendida.</p>
 <form method="dialog" class="acoes"><button class="botao perigo" value="sim">Excluir</button><button class="link" value="nao" autofocus>Cancelar</button></form></dialog>
 <script src="vendor/supabase.js"></script>
-<script src="assets/config.js?v=9"></script>
-<script src="assets/marca.js?v=9"></script>
-<script src="assets/admin.js?v=9"></script>
+<script src="assets/config.js?v=10"></script>
+<script src="assets/marca.js?v=10"></script>
+<script src="assets/admin.js?v=10"></script>
 </body>
 </html>
