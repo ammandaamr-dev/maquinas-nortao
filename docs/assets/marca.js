@@ -20,12 +20,27 @@ window.marcarFoto = (() => {
   }
   const blob = (c, q) => new Promise((ok) => c.toBlob(ok, 'image/jpeg', q));
 
-  return async function (arquivo) {
+  // caixas em frações da foto (0 a 1): números de série apontados pela IA viram um borrão sem volta
+  function borrar(c, caixas) {
+    const x = c.getContext('2d');
+    for (const b of caixas) {
+      const fx = b.l * .15 + .006, fy = b.a * .2 + .006;
+      const x0 = Math.max(0, (b.x - fx) * c.width), y0 = Math.max(0, (b.y - fy) * c.height);
+      const w = Math.min(c.width, (b.x + b.l + fx) * c.width) - x0, h = Math.min(c.height, (b.y + b.a + fy) * c.height) - y0;
+      if (!(w > 2 && h > 2)) continue;
+      const m = document.createElement('canvas'); m.width = Math.max(2, Math.round(w / 30)); m.height = Math.max(2, Math.round(h / 30));
+      m.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, m.width, m.height);
+      x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(m, 0, 0, m.width, m.height, x0, y0, w, h);
+    }
+  }
+
+  return async function (arquivo, caixas = []) {
     const img = await abrir(arquivo), l = await carregarLogo();
     await Promise.all(['800 20px Montserrat', '600 20px Montserrat'].map((f) => document.fonts.load(f)));
     // cópia limpa e pequena só para a IA identificar; não é publicada
     const ia = await blob(reduzir(img, 1000), .82);
     const c = reduzir(img, 1600), x = c.getContext('2d'), L = c.width, A = c.height;
+    borrar(c, caixas);
 
     // faixa inferior
     const estreita = L < A * 1.1, faixa = Math.round(estreita ? L * .25 : Math.max(L * .125, A * .15));

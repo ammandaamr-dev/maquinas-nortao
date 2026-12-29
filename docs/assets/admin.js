@@ -44,7 +44,7 @@ function listar() {
   const nomes = { disponivel: 'Disponível', reservada: 'Reservada', vendida: 'Vendida' };
   $('#lista').innerHTML = maquinas.map((m) => `<article class="linha" data-id="${esc(m.id)}">
     <img class="mini" src="${esc(urlFoto(m.fotos[0]) || 'assets/logo-branca.svg')}" alt="" ${m.fotos[0] ? '' : 'style="object-fit:contain;padding:10px"'}>
-    <div><h3>${esc(m.nome)}</h3><p>${esc(m.categoria)}${m.publicada ? '' : ' · <b>Oculta do site</b>'}</p></div>
+    <div><h3>${esc(m.nome)}</h3><p><b>${String(m.codigo ?? '').padStart(4, '0')}</b> · ${esc(m.categoria)}${m.publicada ? '' : ' · <b>Oculta do site</b>'}</p></div>
     <select aria-label="Situação de ${esc(m.nome)}">${Object.entries(nomes).map(([v, n]) => `<option value="${v}" ${v === m.status ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <button class="botao" type="button">Editar</button></article>`).join('')
     || '<div class="vazio"><img src="assets/escavadeira-lado.webp" alt=""><h3>Nenhuma máquina ainda.</h3><p>Toque em Nova máquina, escolha as fotos e deixe a IA começar o cadastro.</p></div>';
@@ -107,20 +107,20 @@ $('#fotos').onclick = (e) => {
 async function receber(lista) {
   const arqs = [...lista].filter((a) => a.type.startsWith('image/') || /\.(heic|heif)$/i.test(a.name));
   if (!arqs.length) return;
-  const sessao = sessaoIA, primeira = !fotos.length;
+  const sessao = sessaoIA;
   ocupado++; sujo = true; desenharFotos();
   for (const [i, a] of arqs.entries()) {
     $('#ia-texto').textContent = `Colocando a marca d'água: foto ${i + 1} de ${arqs.length}`;
     try {
       const r = await marcarFoto(a);
       if (sessao !== sessaoIA) break;
-      fotos.push({ url: URL.createObjectURL(r.foto), blob: r.foto, ia: r.ia }); desenharFotos();
+      fotos.push({ url: URL.createObjectURL(r.foto), blob: r.foto, ia: r.ia, arq: a }); desenharFotos();
     } catch (e) { avisar(`${a.name}: ${e.message}`, true); }
   }
   ocupado--; desenharFotos();
   if (sessao !== sessaoIA) return;
   $('#ia-texto').textContent = 'Fotos prontas com a marca d\'água.';
-  if (primeira && !atual && fotos.length) identificar();
+  if (fotos.some((f) => f.ia && !f.vista)) identificar();
 }
 $('#arquivos').onchange = (e) => { receber(e.target.files); e.target.value = ''; };
 const soltar = $('#soltar');
@@ -129,24 +129,37 @@ const soltar = $('#soltar');
 // ---------- IA
 const base64 = (b) => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = erro; r.readAsDataURL(b); });
 async function identificar() {
-  const novas = fotos.filter((f) => f.ia).slice(0, 3); if (!novas.length) return;
-  const sessao = sessaoIA; $('#ia-botao').disabled = true; $('#ia-texto').textContent = 'A IA está olhando as fotos.';
+  const novas = [...fotos.filter((f) => f.ia && !f.vista), ...fotos.filter((f) => f.ia && f.vista)].slice(0, 10); if (!novas.length) return;
+  const sessao = sessaoIA; ocupado++; desenharFotos(); $('#ia-texto').textContent = 'A IA está olhando as fotos e procurando números de série.';
   try {
     const { data: { session } } = await db.auth.getSession();
     const r = await fetch(`${MN.url}/functions/v1/mn-identificar`, {
-      method: 'POST', headers: { apikey: MN.chave, Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
+      method: 'POST', signal: AbortSignal.timeout(90000), headers: { apikey: MN.chave, Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ fotos: await Promise.all(novas.map((f) => base64(f.ia))), texto: [$('#c-nome').value, $('#c-descricao').value].filter(Boolean).join('\n') }),
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.erro);
     if (sessao !== sessaoIA) return;
+    // borra os números de série e refaz a marca d'água
+    const series = Array.isArray(d.series) ? d.series : []; let borradas = 0;
+    for (const [i, f] of novas.entries()) {
+      const caixas = series.filter((s) => s.foto === i + 1 && [s.x, s.y, s.l, s.a].every((v) => v >= 0 && v <= 1));
+      if (caixas.length) {
+        const r = await marcarFoto(f.arq, caixas); if (sessao !== sessaoIA) return;
+        URL.revokeObjectURL(f.url); Object.assign(f, { blob: r.foto, url: URL.createObjectURL(r.foto) }); borradas++;
+      }
+      f.vista = true;
+    }
+    // da foto mais importante para a menos importante, só quando todas são novas
+    const ordem = Array.isArray(d.ordem) ? d.ordem : [];
+    if (!atual && novas.length === fotos.length && ordem.length === novas.length && new Set(ordem).size === novas.length && ordem.every((n) => novas[n - 1])) fotos = ordem.map((n) => novas[n - 1]);
     // só preenche o que está vazio: o que a Amanda digitou vale mais
     ['categoria', 'marca', 'modelo', 'nome'].forEach((c) => { const el = $('#c-' + c); if (!el.value && d[c]) el.value = d[c]; });
     sujo = true;
-    $('#ia-texto').textContent = `${{ alta: 'Identificada', media: 'Provável, confira', baixa: 'Tenho dúvida, confira' }[d.confianca] || 'Confira'}: ${[d.categoria, d.marca, d.modelo].filter(Boolean).join(' ')}. ${d.observacao || ''}`;
+    $('#ia-texto').textContent = `${{ alta: 'Identificada', media: 'Provável, confira', baixa: 'Tenho dúvida, confira' }[d.confianca] || 'Confira'}: ${[d.categoria, d.marca, d.modelo].filter(Boolean).join(' ')}. ${d.observacao || ''} ${borradas ? `Borrei número de série em ${borradas} ${borradas === 1 ? 'foto' : 'fotos'}.` : 'Não vi número de série.'} Confira as fotos antes de salvar.`;
   } catch (e) {
-    if (sessao === sessaoIA) $('#ia-texto').textContent = e.message && !/fetch/i.test(e.message) ? e.message : 'A IA não respondeu. Preencha manualmente ou tente de novo.';
-  } finally { if (sessao === sessaoIA) desenharFotos(); }
+    if (sessao === sessaoIA) $('#ia-texto').textContent = e.message && !/fetch/i.test(e.message) ? e.message : 'A IA não respondeu. Tente de novo ou preencha você mesma, e confira se aparece número de série nas fotos.';
+  } finally { ocupado--; desenharFotos(); }
 }
 $('#ia-botao').onclick = identificar;
 

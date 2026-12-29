@@ -15,4 +15,4 @@ with sync_playwright() as p:
         pg.set_input_files('#f', f)
         d = pg.evaluate("""async()=>{const r=await marcarFoto(document.querySelector('#f').files[0]);
           return await new Promise(ok=>{const x=new FileReader();x.onload=()=>ok(x.result.split(',')[1]);x.readAsDataURL(r.foto)})}""")
-        alvo = docs / 'fotos' / f'{uuid.uuid4().hex}.jpg'; alvo.write_bytes(base64.b64decode(d)); print(f, '->', alvo.relative_to(docs))
+        alvo = docs / 'fotos' / (f'maquina-{pathlib.Path(f).stem}.jpg' if pathlib.Path(f).stem[:4].isdigit() else f'{uuid.uuid4().hex}.jpg'); alvo.write_bytes(base64.b64decode(d)); print(f, '->', alvo.relative_to(docs))

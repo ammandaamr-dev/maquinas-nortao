@@ -11,10 +11,11 @@ let relogio, maquinas = [], categoria = '', falhou = false;
 
 document.querySelectorAll('[data-zap]').forEach((a) => { a.href = zap(a.dataset.zap || 'Olá! Vim pelo site da Máquinas Nortão.'); });
 
+const cod = (m) => String(m.codigo ?? '').padStart(4, '0');
 const linkDe = (m) => location.href.split('#')[0] + '#maquina-' + m.id;
 const mensagem = (m) => (m.status === 'vendida'
-  ? `Olá! Vi no site que esta máquina foi vendida: ${m.nome}. Vocês têm outra parecida?\n${linkDe(m)}`
-  : `Olá! Vi esta máquina no site e quero saber o valor e mais informações:\n${m.nome}\n${linkDe(m)}`);
+  ? `Olá! Vi no site que esta máquina foi vendida: ${m.nome} (código ${cod(m)}). Vocês têm outra parecida?\n${linkDe(m)}`
+  : `Olá! Vi esta máquina no site e quero saber o valor e mais informações:\n${m.nome}\nCódigo ${cod(m)}\n${linkDe(m)}`);
 const ICONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.7-5.2A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.500 11.5h.01"/></svg>';
 const fotosDe = (m) => (Array.isArray(m.fotos) ? m.fotos : []).map(urlFoto).filter(Boolean);
 
@@ -25,7 +26,7 @@ function cartao(m) {
   return `<a class="cartao ${esc(m.status)}" href="#maquina-${esc(m.id)}">
     <div class="foto">${foto ? `<img src="${esc(foto)}" alt="${esc(m.nome)}" loading="lazy">` : '<img class="sem" src="assets/logo-branca.svg" alt="">'}
     ${selo ? `<span class="selo ${esc(m.status)}">${selo}</span>` : ''}</div>
-    <div class="info"><span class="tipo">${esc(m.categoria)}</span><h3>${esc(m.nome)}</h3>
+    <div class="info"><span class="tipo">${esc(m.categoria)}<span class="cod">${cod(m)}</span></span><h3>${esc(m.nome)}</h3>
     ${dados ? `<p class="dados">${dados}</p>` : ''}<p class="preco">${m.status === 'vendida' ? 'Vendida' : 'Consultar valor'}</p></div></a>`;
 }
 
@@ -61,7 +62,7 @@ function listar() {
     if (categoria && m.categoria !== categoria) return false;
     if (marca && m.marca !== marca) return false;
     if (ano && !(m.ano >= ano)) return false;
-    const t = plano([m.nome, m.categoria, m.marca, m.modelo, m.ano, m.cidade, m.descricao].join(' '));
+    const t = plano([cod(m), m.nome, m.categoria, m.marca, m.modelo, m.ano, m.cidade, m.descricao].join(' '));
     return termos.every((x) => t.includes(x));
   }).sort(ordens[$('#f-ordem').value]);
   const filtrado = categoria || marca || ano || termos.length;
@@ -95,7 +96,7 @@ function abrir(id) {
       <div class="trilho" tabindex="0">${fotos.length ? fotos.map((f, i) => `<img src="${esc(f)}" alt="${esc(m.nome)}, foto ${i + 1}">`).join('') : '<img class="sem" src="assets/logo.svg" alt="Fotos em breve">'}</div>
       ${muitas ? `<div class="controles">${seta('ant', 'Foto anterior', 'M15 5l-7 7 7 7')}<button type="button" class="pausa">Pausar</button>${seta('prox', 'Próxima foto', 'M9 5l7 7-7 7')}</div>` : ''}</section>
     <section class="ficha">
-      <div class="titulo"><p class="etiquetas"><span>${esc(m.categoria)}</span>${SELO[m.status] ? `<span class="${esc(m.status)}">${SELO[m.status]}</span>` : ''}</p><h1>${esc(m.nome)}</h1></div>
+      <div class="titulo"><p class="etiquetas"><span class="cod">Código ${cod(m)}</span><span>${esc(m.categoria)}</span>${SELO[m.status] ? `<span class="${esc(m.status)}">${SELO[m.status]}</span>` : ''}</p><h1>${esc(m.nome)}</h1></div>
       ${dados.length ? `<dl class="dados-grade">${dados.map(([n, v]) => `<div><dt>${esc(n)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
       ${m.descricao ? `<div class="texto"><h2>Sobre a máquina</h2><p>${esc(m.descricao)}</p></div>` : ''}
       <div class="chamada"><div class="chamada-texto">
@@ -105,7 +106,7 @@ function abrir(id) {
         <p class="local">${vendida ? '' : 'Por política da empresa, não divulgamos valores no site. '}Somos de Matupá/MT e atendemos toda a região do Nortão.</p>
         <button type="button" class="link" id="copiar">Copiar link desta máquina</button></div>
         <div class="conversa" aria-hidden="true"><div class="conversa-topo"><img src="assets/icone.svg" alt=""><div><b>Máquinas Nortão</b><small>(66) 99227-0456</small></div></div>
-          <div class="balao meu">${fotos[0] ? `<img src="${esc(fotos[0])}" alt="">` : ''}${vendida ? 'Olá! Vocês têm outra parecida com esta?' : 'Olá! Vi esta máquina no site e quero saber o valor e mais informações:'}<b>${esc(m.nome)}</b></div>
+          <div class="balao meu">${fotos[0] ? `<img src="${esc(fotos[0])}" alt="">` : ''}${vendida ? 'Olá! Vocês têm outra parecida com esta?' : 'Olá! Vi esta máquina no site e quero saber o valor e mais informações:'}<b>${esc(m.nome)}</b>Código ${cod(m)}</div>
           <div class="balao digitando"><i></i><i></i><i></i></div></div></div>
       ${fotos.length ? `<div class="galeria"><h2>Galeria</h2><div class="mosaico">${fotos.map((f, i) => `<button type="button" data-foto="${i}" aria-label="Ampliar foto ${i + 1}"><img src="${esc(f)}" alt="" loading="lazy"></button>`).join('')}</div></div>` : ''}
       ${parecidas.length ? `<div class="parecidas"><h2>Do mesmo tipo</h2><div class="grade">${parecidas.map(cartao).join('')}</div></div>` : ''}</section>
