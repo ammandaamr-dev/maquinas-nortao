@@ -17,6 +17,15 @@ const mensagem = (m) => (m.status === 'vendida'
   ? `Olá! Vi no site que esta máquina foi vendida: ${m.nome} (código ${cod(m)}). Vocês têm outra parecida?\n${linkDe(m)}`
   : `Olá! Vi esta máquina no site e quero saber o valor e mais informações:\n${m.nome}\nCódigo ${cod(m)}\n${linkDe(m)}`);
 const ICONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.7-5.2A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.500 11.5h.01"/></svg>';
+// ponto do recorte quadrado, em % (x, y); sem ele, um pouco acima do meio
+const focoDe = (m, f) => { const a = m.fotos.find((x) => x?.url === f)?.foco; return Array.isArray(a) && a.length === 2 && a.every((v) => v >= 0 && v <= 100) ? `${+a[0]}% ${+a[1]}%` : '50% 42%'; };
+// texto corrido montado com o que existir, para quando não há descrição escrita
+const junta = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l.at(-1)}` : l[0]);
+function resumo(m) {
+  const base = [m.ano && `é ano ${m.ano}`, m.horas != null && `está com ${numero(m.horas)} horas de uso`, m.cidade && `fica em ${m.cidade}`].filter(Boolean);
+  const extras = (Array.isArray(m.detalhes) ? m.detalhes : []).filter((d) => d?.nome && d?.valor).map((d) => `${d.nome[0].toLowerCase()}${d.nome.slice(1)} (${d.valor})`);
+  return [`${m.nome}: mais uma opção da Máquinas Nortão${base.length ? `. Ela ${junta(base)}` : ''}.`, extras.length && `Outros dados: ${junta(extras)}.`, 'Somos de Matupá/MT e atendemos toda a região do Nortão. Fale com a gente para saber todos os detalhes.'].filter(Boolean).join(' ');
+}
 const fotosDe = (m) => (Array.isArray(m.fotos) ? m.fotos : []).map(urlFoto).filter(Boolean);
 
 function cartao(m) {
@@ -95,11 +104,11 @@ function abrir(id) {
       <a class="voltar" href="#maquinas">Voltar para as máquinas</a>
       <div class="titulo"><p class="etiquetas"><span class="cod">Código ${cod(m)}</span><span>${esc(m.categoria)}</span>${SELO[m.status] ? `<span class="${esc(m.status)}">${SELO[m.status]}</span>` : ''}</p><h1>${esc(m.nome)}</h1>
         <p class="sub">${[m.ano && `Ano ${esc(m.ano)}`, m.horas != null && `${numero(m.horas)} horas de uso`, m.cidade && esc(m.cidade)].filter(Boolean).join(', ') || 'Usada de procedência e com preço justo'}</p></div>
-      <div class="palco" tabindex="0" aria-label="Fotos principais">${destaques.length ? destaques.map((f, i) => `<img src="${esc(f)}" alt="${esc(m.nome)}, foto ${i + 1}" data-pos="${[0, 1, -1][i]}" draggable="false">`).join('') : '<img class="sem" src="assets/logo.svg" alt="Fotos em breve" data-pos="0">'}</div>
+      <div class="palco" tabindex="0" aria-label="Fotos principais">${destaques.length ? destaques.map((f, i) => `<img src="${esc(f)}" alt="${esc(m.nome)}, foto ${i + 1}" data-pos="${[0, 1, -1][i]}" style="object-position:${focoDe(m, f)}" draggable="false">`).join('') : '<img class="sem" src="assets/logo.svg" alt="Fotos em breve" data-pos="0">'}</div>
       ${muitas ? `<div class="controles">${seta('ant', 'Foto anterior', 'M15 5l-7 7 7 7')}<button type="button" class="pausa">Pausar</button>${seta('prox', 'Próxima foto', 'M9 5l7 7-7 7')}</div>` : ''}</section>
     <section class="ficha">
-      ${dados.length ? `<dl class="dados-grade">${dados.map(([n, v]) => `<div><dt>${esc(n)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
-      ${m.descricao ? `<div class="texto"><h2>Sobre a máquina</h2><p>${esc(m.descricao)}</p></div>` : ''}
+      ${dados.length ? `<dl class="dados-grade" style="--colunas:${dados.length < 4 ? dados.length : dados.length % 4 === 0 ? 4 : 3}">${dados.map(([n, v]) => `<div><dt>${esc(n)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+      <div class="texto"><h2>Máquina usada, <span>de procedência</span> e com preço justo.</h2><p>${esc(m.descricao || resumo(m))}</p></div>
       <div class="chamada"><div class="chamada-texto">
         <h2>${vendida ? 'Esta já foi. A próxima pode ser sua!' : 'Gostou dela? <span>Descubra o valor agora!</span>'}</h2>
         <p>${vendida ? 'Conte o que você procura e a gente ajuda a encontrar uma parecida.' : 'A mensagem já vai pronta, com o link desta máquina. É só tocar no botão e enviar.'}</p>
@@ -154,7 +163,7 @@ function passar(el) {
   };
   t.onpointercancel = () => { x0 = null; };
   t.onkeydown = (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); ir(i + d); } };
-  relogio = setInterval(() => { if (!parado && !sobre && !document.hidden && !document.querySelector('dialog[open]')) ir(i + 1); }, 3600);
+  relogio = setInterval(() => { if (!parado && !sobre && !document.hidden && !document.querySelector('dialog[open]')) ir(i + 1); }, 2500);
   texto();
 }
 

@@ -148,6 +148,13 @@ async function identificar() {
         const r = await marcarFoto(f.arq, caixas); if (sessao !== sessaoIA) return;
         URL.revokeObjectURL(f.url); Object.assign(f, { blob: r.foto, url: URL.createObjectURL(r.foto) }); borradas++;
       }
+      // centro da máquina vira o ponto do recorte quadrado das fotos em destaque
+      const c = (Array.isArray(d.focos) ? d.focos : []).find((q) => q.foto === i + 1 && [q.x, q.y].every((v) => v >= 0 && v <= 1));
+      if (c) {
+        const b = await createImageBitmap(f.blob), lado = Math.min(b.width, b.height);
+        const p = (v, t) => (t - lado < 1 ? 50 : Math.round(Math.min(1, Math.max(0, (v * t - lado / 2) / (t - lado))) * 100));
+        f.foco = [p(c.x, b.width), p(c.y, b.height)]; b.close();
+      }
       f.vista = true;
     }
     // da foto mais importante para a menos importante, só quando todas são novas
@@ -187,7 +194,7 @@ $('#editor').onsubmit = async (e) => {
       nome: texto('nome'), categoria: texto('categoria') || 'Outras', marca: texto('marca'), modelo: texto('modelo'), ano,
       horas: inteiro($('#c-horas').value), preco: null, cidade: texto('cidade'), descricao: texto('descricao'),
       status: $('#c-status').value, detalhes: sobra, publicada: $('#c-publicada').checked, destaque: $('#c-destaque').checked,
-      fotos: fotos.map((f) => (f.blob ? { url: f.novaUrl, caminho: f.novoCaminho } : { url: f.url, ...(f.caminho && { caminho: f.caminho }) })),
+      fotos: fotos.map((f) => ({ ...(f.blob ? { url: f.novaUrl, caminho: f.novoCaminho } : { url: f.url, ...(f.caminho && { caminho: f.caminho }) }), ...(f.foco && { foco: f.foco }) })),
       atualizada_em: new Date().toISOString(),
     };
     const { error } = atual ? await db.from('mn_maquinas').update(linha).eq('id', id) : await db.from('mn_maquinas').insert({ id, ...linha });
