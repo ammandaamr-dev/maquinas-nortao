@@ -34,6 +34,32 @@ $('#form-entrar').onsubmit = async (e) => {
 };
 $('#sair').onclick = async () => { await db.auth.signOut({ scope: 'local' }); location.reload(); };
 
+// ---------- trocar senha
+const telaSenha = $('#senha-tela'), camposSenha = ['#s-atual', '#s-nova', '#s-repete'];
+const verSenha = () => camposSenha.forEach((c) => { $(c).type = $('#s-ver').checked ? 'text' : 'password'; });
+$('#trocar').onclick = async () => {
+  const { data } = await db.auth.getSession(); if (!data.session) { location.reload(); return; }
+  $('#s-email').value = data.session.user.email; $('#s-erro').textContent = ''; telaSenha.showModal(); $('#s-atual').focus();
+};
+$('#s-ver').onchange = verSenha;
+$('#s-cancelar').onclick = () => telaSenha.close();
+telaSenha.onclose = () => { $('#form-senha').reset(); verSenha(); };
+$('#form-senha').onsubmit = async (e) => {
+  e.preventDefault();
+  const falhar = (t, c) => { $('#s-erro').textContent = t; if (c) $(c).focus(); };
+  const antiga = $('#s-atual').value, nova = $('#s-nova').value, b = $('#s-salvar');
+  if (nova !== $('#s-repete').value) return falhar('As duas senhas novas estão diferentes.', '#s-repete');
+  if (nova === antiga) return falhar('A senha nova precisa ser diferente da atual.', '#s-nova');
+  falhar(''); b.disabled = true;
+  try {
+    const entrou = await db.auth.signInWithPassword({ email: $('#s-email').value, password: antiga });
+    if (entrou.error) return falhar(entrou.error.status === 400 ? 'A senha atual não confere.' : 'Não foi possível conferir agora. Tente de novo.', '#s-atual');
+    const { error } = await db.auth.updateUser({ password: nova });
+    if (error) return falhar(error.code === 'weak_password' ? 'Essa senha é fraca. Misture letras, números e símbolos.' : 'Não foi possível trocar agora. A senha antiga continua valendo.', '#s-nova');
+    telaSenha.close(); avisar('Senha trocada. Use a nova na próxima vez.');
+  } catch { falhar('Sem conexão. Tente de novo.'); } finally { b.disabled = false; }
+};
+
 // ---------- dados privados (tabela mn_controle, só administradores leem)
 const PRIV = ['cliente', 'numero', 'contato', 'preco', 'anotacoes'];
 let controle = {}, filtro = 'todas';
