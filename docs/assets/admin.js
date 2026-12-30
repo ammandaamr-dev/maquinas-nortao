@@ -97,8 +97,25 @@ const cod = (m) => String(m.codigo ?? '').padStart(4, '0');
 const simples = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const FILTROS = { todas: ['Todas', () => true], site: ['No site', (m) => m.publicada], fora: ['Fora do site', (m) => !m.publicada], vendida: ['Vendidas', (m) => m.status === 'vendida'] };
 function resumir() { $('#resumo').innerHTML = Object.entries(FILTROS).map(([k, [n, f]]) => `<button type="button" data-f="${k}" aria-pressed="${k === filtro}">${n}<b>${maquinas.filter(f).length}</b></button>`).join(''); }
-function chamar(id) { const u = zap(controle[id]?.numero); return u ? `<a class="chamar" href="${u}" target="_blank" rel="noopener">Abrir WhatsApp do cliente</a>` : ''; }
-const resumoPriv = (id) => { const c = controle[id] || {}; return [c.cliente, reais(c.preco)].filter(Boolean).join(' · ') || 'Sem dados do cliente'; };
+const ICONE = {
+  zap: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3a9 9 0 0 0-7.700 13.600L3 21l4.500-1.200A9 9 0 1 0 12 3z"/><path d="M8.500 12h.01M12 12h.01M15.500 12h.01" stroke-width="2.800"/></svg>',
+  lapis: '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20l1-4.500L16 4.500a2 2 0 0 1 3 0l.500.500a2 2 0 0 1 0 3L8.500 19z"/></svg>',
+  pessoa: '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/></svg>',
+  cadeado: '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.500"/><path d="M8 11V7.500a4 4 0 0 1 8 0V11"/></svg>',
+};
+const iniciais = (n) => { const p = String(n || '').trim().split(/\s+/).filter(Boolean); return p.length ? (p[0][0] + (p.length > 1 ? p.at(-1)[0] : '')).toUpperCase() : ''; };
+function bonito(n) { const m = String(n || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '').match(/^(\d{2})(\d{4,5})(\d{4})$/); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : n || ''; }
+// cartão do cliente: leitura rápida; os campos só abrem em Editar dados
+function cartao(m, aberto) {
+  const c = controle[m.id] || {}, u = zap(c.numero), tem = PRIV.some((k) => c[k] != null && c[k] !== '');
+  const oi = `Olá${c.cliente ? `, ${c.cliente.split(' ')[0]}` : ''}! Aqui é da Máquinas Nortão. É sobre a máquina ${cod(m)}, ${m.nome}.`;
+  const editar = `<button type="button" class="acao" data-abrir aria-expanded="${!!aberto}" aria-controls="dados-${esc(m.id)}">${ICONE.lapis}${aberto ? 'Pronto' : tem ? 'Editar dados' : 'Adicionar cliente'}</button>`;
+  return `<span class="avatar">${esc(iniciais(c.cliente)) || ICONE.pessoa}</span>
+    <div class="quem"><p class="so">${ICONE.cadeado}Só você vê</p><b>${esc(c.cliente || (tem ? 'Cliente sem nome' : 'Nenhum cliente ainda'))}</b>${c.numero || c.contato ? `<span>${[bonito(c.numero), c.contato].filter(Boolean).map(esc).join(' · ')}</span>` : ''}</div>
+    ${c.preco != null ? `<div class="valor"><span>Preço</span><b>${reais(c.preco)}</b></div>` : ''}
+    <div class="acoes-cli">${u ? `<a class="acao zap" href="${u}?text=${encodeURIComponent(oi)}" target="_blank" rel="noopener">${ICONE.zap}WhatsApp</a>` : ''}${editar}</div>
+    ${c.anotacoes ? `<p class="nota">${esc(c.anotacoes)}</p>` : ''}`;
+}
 function listar() {
   const nomes = { disponivel: 'Disponível', reservada: 'Reservada', vendida: 'Vendida' };
   resumir();
@@ -112,19 +129,27 @@ function listar() {
     <div><h3>${esc(m.nome)}</h3><p><b>${cod(m)}</b> · ${[m.categoria, m.ano, m.horas != null && `${m.horas.toLocaleString('pt-BR')} h`].filter(Boolean).map(esc).join(' · ')}</p></div>
     <label class="chave"><input type="checkbox" role="switch" data-site ${m.publicada ? 'checked' : ''}><span>${m.publicada ? 'Aparece no site' : 'Não aparece'}</span></label>
     <div class="fim" style="display:flex;gap:10px"><select aria-label="Situação de ${esc(m.nome)}">${Object.entries(nomes).map(([v, n]) => `<option value="${v}" ${v === m.status ? 'selected' : ''}>${n}</option>`).join('')}</select>
-    <button class="botao" type="button">Editar</button></div></div>
-    <details class="so-voce" ${innerWidth > 760 ? 'open' : ''}><summary>Só você vê<span data-res>${esc(resumoPriv(m.id))}</span></summary><div class="privado">
+    <button class="botao" type="button">Editar máquina</button></div></div>
+    <div class="cliente" data-cartao>${cartao(m)}</div>
+    <div class="privado" id="dados-${esc(m.id)}" hidden>
       <label class="campo">Nome do cliente<input data-p="cliente" maxlength="120" autocomplete="off"></label>
       <label class="campo">Número do cliente<input data-p="numero" maxlength="40" autocomplete="off" inputmode="tel"></label>
       <label class="campo">Outro contato<input data-p="contato" maxlength="160" autocomplete="off"></label>
       <label class="campo">Preço<input data-p="preco" maxlength="24" autocomplete="off" placeholder="R$"></label>
-      <label class="campo cheio">Anotações<textarea data-p="anotacoes" maxlength="4000"></textarea></label><span class="cheio" data-zap>${chamar(m.id)}</span></div></details></article>`).join('')
+      <label class="campo cheio">Anotações<textarea data-p="anotacoes" maxlength="4000"></textarea></label>
+    </div></article>`).join('')
     || (maquinas.length ? '<div class="vazio"><h3>Nenhuma máquina aqui.</h3><p>Troque o filtro ou apague a busca.</p></div>' : '<div class="vazio"><img src="assets/escavadeira-lado.webp" alt=""><h3>Nenhuma máquina ainda.</h3><p>Toque em Nova máquina, escolha as fotos e deixe a IA começar o cadastro.</p></div>');
   for (const l of $('#lista').querySelectorAll('.linha')) encherPrivado(l, controle[l.dataset.id]);
   $('#marcas').innerHTML = [...new Set(maquinas.map((m) => m.marca).filter(Boolean))].map((v) => `<option value="${esc(v)}">`).join('');
 }
 $('#resumo').onclick = (e) => { const b = e.target.closest('button'); if (b) { filtro = b.dataset.f; listar(); $(`[data-f=${filtro}]`).focus(); } };
 $('#procura').oninput = listar;
+$('#lista').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-abrir]'); if (!b) return;
+  const l = b.closest('.linha'), m = maquinas.find((x) => x.id === l.dataset.id), caixa = $('.privado', l);
+  caixa.hidden = !caixa.hidden; $('[data-cartao]', l).innerHTML = cartao(m, !caixa.hidden);
+  (caixa.hidden ? $('[data-abrir]', l) : $('[data-p]', caixa)).focus();
+});
 $('#lista').onclick = (e) => { if (e.target.matches('.botao')) editar(maquinas.find((m) => m.id === e.target.closest('.linha').dataset.id)); };
 async function mudar(m, novo, ok) {
   const { error } = await db.from('mn_maquinas').update({ ...novo, atualizada_em: new Date().toISOString() }).eq('id', m.id);
@@ -142,7 +167,9 @@ $('#lista').onchange = async (e) => {
   } else if (el.dataset.p) {
     const d = lerPrivado(l);
     if (Number.isNaN(d.preco)) { avisar('Não entendi o preço. Escreva assim: 380.000', true); return; }
-    if (await salvarPrivado(m.id, d)) { if (el.dataset.p === 'preco') el.value = reais(d.preco); $('[data-zap]', l).innerHTML = chamar(m.id); $('[data-res]', l).textContent = resumoPriv(m.id); avisar('Salvo.'); }
+    // se o próximo toque já foi num botão do cartão, redesenha só depois dele
+    const desenharCartao = () => setTimeout(() => { $('[data-cartao]', l).innerHTML = cartao(m, !$('.privado', l).hidden); }, 250);
+    if (await salvarPrivado(m.id, d)) { if (el.dataset.p === 'preco') el.value = reais(d.preco); desenharCartao(); avisar('Salvo.'); }
     else avisar('Não foi possível salvar. Confira a internet e tente de novo.', true);
   }
 };
