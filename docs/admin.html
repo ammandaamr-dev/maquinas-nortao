@@ -7,7 +7,7 @@
 <title>Administração | Máquinas Nortão</title>
 <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="assets/site.css?v=12">
+<link rel="stylesheet" href="assets/site.css?v=13">
 <style>
 .entrar{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(circle at 50% 30%,#4b4945,var(--pt) 70%)}
 .entrar form{width:min(100%,410px);display:grid;gap:16px;background:#fff;border-radius:28px;padding:34px 30px}
@@ -22,7 +22,8 @@
 .resumo b{font-size:19px;margin-left:6px}.resumo button[aria-pressed=true]{background:var(--pt);border-color:var(--pt);color:#fff}
 .procura{width:100%;min-height:50px;border:1px solid #bdbbb3;border-radius:15px;padding:0 18px;background:#fff;font-size:16px;margin-bottom:18px}
 .linha{background:#fff;border-radius:24px;padding:18px;margin-bottom:16px}
-.cima{display:grid;grid-template-columns:116px minmax(0,1fr) auto auto;gap:18px;align-items:center}
+.bola{display:grid;place-items:center;grid-auto-flow:column;width:84px;height:84px;border-radius:50%;background:var(--pt);color:var(--am);font-weight:900;font-size:25px;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.fora .bola{background:#6b6a65;color:#fff}
+.cima{display:grid;grid-template-columns:84px 116px minmax(0,1fr) auto auto;gap:18px;align-items:center}
 .linha .mini{width:116px;height:87px;object-fit:cover;border-radius:14px;background:var(--pt);display:block}.fora .mini{filter:grayscale(1);opacity:.65}
 .linha h3{font-size:19px;overflow-wrap:anywhere}.linha p{margin:5px 0 0;color:var(--tx2);font-size:15px}
 .linha select{min-height:46px;border:1px solid #bdbbb3;border-radius:13px;padding:0 10px;background:#fff;font-weight:600}
@@ -43,6 +44,7 @@
 .privado{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px;padding:20px;border-radius:20px;background:var(--cz)}.privado[hidden]{display:none}
 .privado .cheio{grid-column:1/-1}.privado .campo{font-size:14px}.privado .campo input,.privado .campo textarea{min-height:48px;border:2px solid transparent;transition:border-color .2s}.privado .campo input:focus,.privado .campo textarea:focus{border-color:var(--am);outline:none;box-shadow:0 0 0 3px rgba(254,190,16,.35)}.privado .campo textarea{min-height:76px}
 .privado>p{grid-column:1/-1;margin:0;font-weight:800;font-size:15px}
+@media(min-width:761px) and (max-width:1060px){.cima{grid-template-columns:84px 116px minmax(0,1fr)}.cima .chave{grid-column:1/3}.cima .fim{justify-self:end}}
 .editor{background:#fff;border-radius:28px;padding:clamp(18px,3vw,36px)}
 .campos{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px}
 .campos>*{grid-column:span 2}.campos .meio{grid-column:span 3}.campos .cheio{grid-column:1/-1}
@@ -64,7 +66,7 @@
 dialog{border:0;border-radius:24px;padding:28px;width:min(420px,calc(100vw - 32px))}dialog::backdrop{background:rgba(0,0,0,.6)}
 .perigo{background:#a51d12;color:#fff}.perigo:hover{background:#8a160d}
 @media(max-width:760px){.campos>*,.campos .meio{grid-column:1/-1}.campos .par{grid-column:span 3}
-.linha{padding:14px}.cima{grid-template-columns:84px minmax(0,1fr);gap:14px}.linha .mini{width:84px;height:64px}.cima .chave,.cima .fim{grid-column:1/-1}.cima .fim{display:grid;grid-template-columns:1fr 1fr}
+.linha{padding:14px}.cima{grid-template-columns:68px minmax(0,1fr) 72px;gap:14px}.bola{width:68px;height:68px;font-size:20px}.linha .mini{width:72px;height:72px;order:1}.cima .chave,.cima .fim{order:2}.cima .chave,.cima .fim{grid-column:1/-1}.cima .fim{display:grid;grid-template-columns:1fr 1fr}
 .privado{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}.cliente{grid-template-columns:auto minmax(0,1fr)}.valor{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;padding:12px 16px;border-radius:16px;background:var(--cz)}.acoes-cli{grid-column:1/-1}.acoes-cli .acao{flex:1;padding:0 10px}}
 @media(max-width:420px){.privado{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -133,8 +135,8 @@ dialog{border:0;border-radius:24px;padding:28px;width:min(420px,calc(100vw - 32p
 <dialog id="confirma"><h2 style="font-size:24px">Excluir esta máquina?</h2><p>Ela e as fotos saem do site e não dá para desfazer. Se ela foi vendida, prefira mudar a situação para Vendida.</p>
 <form method="dialog" class="acoes"><button class="botao perigo" value="sim">Excluir</button><button class="link" value="nao" autofocus>Cancelar</button></form></dialog>
 <script src="vendor/supabase.js"></script>
-<script src="assets/config.js?v=12"></script>
-<script src="assets/marca.js?v=12"></script>
-<script src="assets/admin.js?v=12"></script>
+<script src="assets/config.js?v=13"></script>
+<script src="assets/marca.js?v=13"></script>
+<script src="assets/admin.js?v=13"></script>
 </body>
 </html>

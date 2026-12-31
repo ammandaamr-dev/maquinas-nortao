@@ -125,8 +125,8 @@ function listar() {
     return simples([cod(m), m.nome, m.categoria, m.marca, m.modelo, c.cliente, c.numero, c.contato].join(' ')).includes(q) || (digitos.length > 3 && String(c.numero || '').replace(/\D/g, '').includes(digitos));
   });
   $('#lista').innerHTML = vis.map((m) => `<article class="linha ${m.publicada ? '' : 'fora'}" data-id="${esc(m.id)}">
-    <div class="cima"><img class="mini" src="${esc(urlFoto(m.fotos[0]) || 'assets/logo-branca.svg')}" alt="" ${m.fotos[0] ? '' : 'style="object-fit:contain;padding:10px"'}>
-    <div><h3>${esc(m.nome)}</h3><p><b>${cod(m)}</b> · ${[m.categoria, m.ano, m.horas != null && `${m.horas.toLocaleString('pt-BR')} h`].filter(Boolean).map(esc).join(' · ')}</p></div>
+    <div class="cima"><span class="bola"><span class="oculto">Código </span>${cod(m)}</span><img class="mini" src="${esc(urlFoto(m.fotos[0]) || 'assets/logo-branca.svg')}" alt="" ${m.fotos[0] ? '' : 'style="object-fit:contain;padding:10px"'}>
+    <div><h3>${esc(m.nome)}</h3><p>${[m.categoria, m.ano, m.horas != null && `${m.horas.toLocaleString('pt-BR')} h`].filter(Boolean).map(esc).join(' · ')}</p></div>
     <label class="chave"><input type="checkbox" role="switch" data-site ${m.publicada ? 'checked' : ''}><span>${m.publicada ? 'Aparece no site' : 'Não aparece'}</span></label>
     <div class="fim" style="display:flex;gap:10px"><select aria-label="Situação de ${esc(m.nome)}">${Object.entries(nomes).map(([v, n]) => `<option value="${v}" ${v === m.status ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <button class="botao" type="button">Editar máquina</button></div></div>
